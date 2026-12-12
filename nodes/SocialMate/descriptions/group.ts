@@ -57,7 +57,7 @@ export const groupOperations: INodeProperties[] = [
 				value: 'updateParticipants',
 				action: 'Update participants',
 				description:
-					'Adds, removes, promotes (to admin) or demotes members of an existing group — Action picks which, and Participants is the list of phone numbers or JIDs it applies to. Returns {success: true} and nothing else: there is NO per-number outcome in the response, so a number that WhatsApp silently refused (privacy settings can block being added) looks identical to one that worked. Re-read Group: Get to see who is actually in the group afterwards. The account must be connected and must itself be an admin of the group, or the call fails with a 502. Adding someone puts the group on their phone immediately — only add people who agreed to be in it. To make a new group rather than change this one, use Create. Requires Pro.',
+					'Adds, removes, promotes (to admin) or demotes members of an existing group — Action picks which, and Participants is the list of phone numbers or JIDs it applies to. WhatsApp answers per member: returns {success, failed, results}, where failed counts refused members and results lists each one as {participant, jid, phone, status, ok} — a member can be refused while the rest succeed (status 403: their privacy settings only let contacts add them; 408: they left recently; 409: already a member). Check failed / results rather than success alone. The account must be connected and must itself be an admin of the group, or the call fails with a 502. Adding someone puts the group on their phone immediately — only add people who agreed to be in it. To make a new group rather than change this one, use Create. Requires Pro.',
 			},
 		],
 		default: 'getMany',

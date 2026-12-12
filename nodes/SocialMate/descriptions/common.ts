@@ -10,6 +10,7 @@ export const ACCOUNT_SCOPED_RESOURCES = [
 	'sync',
 	'queue',
 	'account',
+	'status',
 ];
 
 /**

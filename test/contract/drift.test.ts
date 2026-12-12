@@ -76,6 +76,7 @@ const NODE_ENDPOINTS: string[] = [
 	'POST /v1/queue/resume',
 	'POST /v1/accounts/:id/sync',
 	'GET /v1/sync/status',
+	'GET /v1/accounts/:id/statuses',
 	'GET /v1/webhooks',
 	'GET /v1/webhooks/:id',
 	'POST /v1/webhooks',
@@ -176,8 +177,8 @@ describe('Webhook event drift vs the app', () => {
 	const nodeAll = EVENT_OPTIONS.map((e) => e.value);
 	const nodeFree = EVENT_OPTIONS.filter((e) => !e.name.includes('(Pro)')).map((e) => e.value);
 
-	it('exposes exactly the app\'s 48 events', () => {
-		expect(nodeAll.length).toBe(48);
+	it('exposes exactly the app\'s 49 events', () => {
+		expect(nodeAll.length).toBe(49);
 		expect([...nodeAll].sort()).toEqual([...facts.webhookEvents.all].sort());
 	});
 

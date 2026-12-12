@@ -30,6 +30,7 @@ import { syncOperations, syncFields } from './descriptions/sync';
 import { webhookOperations, webhookFields } from './descriptions/webhook';
 import { apiKeyOperations, apiKeyFields } from './descriptions/apiKey';
 import { systemOperations, systemFields } from './descriptions/system';
+import { statusOperations, statusFields } from './descriptions/status';
 
 /** "Tue, 12:00" → unix ms (or null when empty). */
 function toUnixMs(value: unknown): number | null {
@@ -93,6 +94,7 @@ export class SocialMate implements INodeType {
 					{ name: 'Media', value: 'media' },
 					{ name: 'Message', value: 'message' },
 					{ name: 'Queue', value: 'queue' },
+					{ name: 'Status', value: 'status' },
 					{ name: 'Sync', value: 'sync' },
 					{ name: 'System', value: 'system' },
 					{ name: 'Webhook', value: 'webhook' },
@@ -111,6 +113,7 @@ export class SocialMate implements INodeType {
 			...apiKeyOperations,
 			...systemOperations,
 			...agentOperations,
+			...statusOperations,
 			accountIdProperty,
 			...messageFields,
 			...chatFields,
@@ -124,6 +127,7 @@ export class SocialMate implements INodeType {
 			...apiKeyFields,
 			...systemFields,
 			...agentFields,
+			...statusFields,
 		],
 	};
 
@@ -231,6 +235,17 @@ export class SocialMate implements INodeType {
 				// ─── Chat ─────────────────────────────────────────────────
 				else if (resource === 'chat') {
 					responseData = await socialmateApiRequest.call(this, 'GET', `/v1/accounts/${acc()}/chats`);
+				}
+
+				// ─── Status (stories), read-only ─────────────────────────
+				// The {data} envelope is unwrapped by the request layer, so each status
+				// becomes one item. The tier window is enforced by the app.
+				else if (resource === 'status') {
+					const opts = this.getNodeParameter('statusOptions', i, {}) as IDataObject;
+					// The app caps a page at 500.
+					const qs: IDataObject = { limit: Math.min(500, this.getNodeParameter('limit', i, 50) as number) };
+					if (typeof opts.since === 'number' && opts.since > 0) qs.since = opts.since;
+					responseData = await socialmateApiRequest.call(this, 'GET', `/v1/accounts/${acc()}/statuses`, {}, qs);
 				}
 
 				// ─── Contact ──────────────────────────────────────────────

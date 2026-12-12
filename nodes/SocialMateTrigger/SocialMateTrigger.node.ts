@@ -32,6 +32,8 @@ export const EVENT_OPTIONS: Array<{ name: string; value: string }> = [
 	{ name: 'Message Reaction (Pro)', value: 'message.reaction' },
 	{ name: 'Poll Vote (Pro)', value: 'poll.vote' },
 	{ name: 'Group Participants Updated (Pro)', value: 'group.participants_updated' },
+	// A contact posted a WhatsApp Status (story). Receive-only: nothing marks it viewed.
+	{ name: 'Status Received (Pro)', value: 'status.received' },
 	{ name: 'Account Connected', value: 'account.connected' },
 	{ name: 'Account Disconnected', value: 'account.disconnected' },
 	{ name: 'Account Banned (Pro)', value: 'account.banned' },
