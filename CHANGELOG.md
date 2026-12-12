@@ -1,3 +1,20 @@
+## [2.9.0] — Unreleased
+
+Mirrors SocialMate 3.1.0.
+
+### Added
+- **Status resource → Get Many**: the Statuses (stories) contacts posted to WhatsApp Status,
+  newest first, with **Limit** and **Since (Ms)**. Read-only — nothing marks a status viewed. Free
+  reads the last 24 hours, Pro the 30-day archive. Usable as an AI-Agent tool like every operation.
+- **Trigger event `status.received` (Pro)**: each status as it arrives.
+
+### Changed
+- **Group → Update Participants** returns WhatsApp's answer per member: `failed` counts refusals
+  and `results` lists `{ participant, jid, phone, status, ok }` (403 privacy setting, 408 recently
+  left, 409 already a member). `success` stays `true` for compatibility.
+- Development toolchain: n8n-workflow 3 (types), ESLint 10 flat config, TypeScript 6, Vitest 5.
+  The published node's runtime behaviour is unchanged.
+
 ## [2.8.0] — 2026-11-19
 
 - **Send Event** takes an **Instruction** (the owner's words for the agent) and an **Audience** (customer, or the owner's own number).
