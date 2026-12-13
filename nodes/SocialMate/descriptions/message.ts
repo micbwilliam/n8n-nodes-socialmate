@@ -9,6 +9,18 @@ export const messageOperations: INodeProperties[] = [
 		displayOptions: { show: { resource: ['message'] } },
 		options: [
 			{
+				name: 'Delete for Everyone',
+				value: 'revoke',
+				action: 'Delete a message for everyone',
+				description: 'Deletes a message YOUR account sent, for everyone in the chat — the recipient sees "This message was deleted". Use only to take back a real mistake (a wrong customer detail, the wrong file); it cannot be undone. Only your own messages, within 48 hours: otherwise SocialMate answers 422 with reason not_own or too_old (404 when the message is not found). Returns {ok, messageId, chatId, revoked: true}. Signal lane — no message-send budget, no risk impact; a 429 means the signal rate limit was hit. Requires Pro.',
+			},
+			{
+				name: 'Edit',
+				value: 'edit',
+				action: 'Edit a sent message',
+				description: 'Replaces the text of a message YOUR account sent with the full new text — WhatsApp shows it as "Edited". Use to fix a typo or a wrong price or time right after sending, instead of sending a "*correction". Only your own text messages, within WhatsApp\'s 15-minute edit window: otherwise SocialMate answers 422 with reason not_own, not_text or too_old (404 when the message is not found). Returns {ok, messageId, chatId, edited: true}. Signal lane — no message-send budget, no risk impact; a 429 means the signal rate limit was hit. Requires Pro.',
+			},
+			{
 				name: 'Get AI Context',
 				value: 'getAiContext',
 				action: 'Get AI conversation context',
@@ -25,6 +37,12 @@ export const messageOperations: INodeProperties[] = [
 				value: 'markRead',
 				action: 'Mark a chat read',
 				description: 'Sends read receipts (blue ticks) for a chat, so the contact knows their message was seen. Leave Message IDs empty to acknowledge everything unread in the chat. Use after your workflow has handled an incoming message. Available on every tier — read receipts consume no message-send budget and do not raise the anti-ban risk score.',
+			},
+			{
+				name: 'Pin / Unpin',
+				value: 'pin',
+				action: 'Pin or unpin a message',
+				description: 'Pins a message (yours or theirs) to the top of the chat for 24 hours, 7 days or 30 days, or unpins it (turn Pinned off). Use for what the person will need to find later — an order summary, a booking confirmation, payment details. Returns {ok, messageId, chatId, pinned, duration} (duration is null after an unpin); 404 when the message is not found. Signal lane — no message-send budget, no risk impact (unpinning is never rate-limited). Requires Pro.',
 			},
 			{
 				name: 'React',
@@ -45,6 +63,12 @@ export const messageOperations: INodeProperties[] = [
 				description: 'Sends one or more contact cards (vCards) to a chat, so the recipient can tap to save or message them. Use to hand a lead to a colleague or share a support number. Returns {sent: true, messageId, chatId, type, timestamp, status} — status is "sent" once WhatsApp accepts it, and advances to "delivered" / "read" asynchronously, which you read back later with Search / List. Unlike Send Text, a contact card cannot be auto-queued when the anti-ban limiter blocks it: the send is refused with a retry-after rather than held, so retry it later. Requires Pro.',
 			},
 			{
+				name: 'Send Event',
+				value: 'sendEvent',
+				action: 'Send an event invite',
+				description: 'Sends a WhatsApp event invite card — a title, a start time, an optional end time, details and place, and optionally a WhatsApp call link — which the recipient can open and add to their calendar. Use to confirm a booking, a consultation or a viewing. (This is a message the person sees; to start one of SocialMate\'s own agent jobs from a business event, use Agent: Send Event.) Returns {sent: true, messageId, chatId, type, timestamp, status}. Never invent a date or a place. Unlike Send Text, an event invite cannot be auto-queued when the anti-ban limiter blocks it: the send is refused with a retry-after rather than held, so retry it later. Requires Pro.',
+			},
+			{
 				name: 'Send Location',
 				value: 'sendLocation',
 				action: 'Send a location',
@@ -63,10 +87,16 @@ export const messageOperations: INodeProperties[] = [
 				description: 'Sends a multiple-choice poll (2–12 options) to a chat. Use it instead of an open question when you need a structured answer — WhatsApp renders tappable options. Returns {sent: true, messageId, chatId, type, timestamp, status} — status is "sent" once WhatsApp accepts it, and advances to "delivered" / "read" asynchronously; note it describes the POLL\'s delivery, not whether anyone voted. Votes arrive on the Trigger node\'s "Poll Vote" event as they are cast; to read the current standing at any time, pass the returned messageId to Get Poll Results. Unlike Send Text, a poll cannot be auto-queued when the anti-ban limiter blocks it: the send is refused with a retry-after rather than held, so retry it later. Requires Pro.',
 			},
 			{
+				name: 'Send Product',
+				value: 'sendProduct',
+				action: 'Send a catalog product card',
+				description: 'Sends a product card (image, title, price) from this WhatsApp Business number\'s OWN catalog, so the customer can tap it to view the product. The Product ID must be a visible product in the account\'s catalog (set up in the WhatsApp Business app or Commerce Manager): SocialMate answers 404 for an unknown or hidden ID and 422 when the product has no image. Never invent an ID — describe the product in text instead. Returns {sent: true, messageId, chatId, type, timestamp, status}. Like a poll, a product card cannot be auto-queued when the anti-ban limiter blocks it: the send is refused with a retry-after, so retry it later. Requires Pro and a WhatsApp Business number with a catalog.',
+			},
+			{
 				name: 'Send Text',
 				value: 'sendText',
 				action: 'Send a text message',
-				description: 'Sends a plain-text WhatsApp message to one chat (a phone number or a group JID). Returns the message ID and delivery status. This is the primary way an agent replies to or notifies someone. Set Reply To Message ID to quote a message. For files use Send Media. Never loop this over a list of recipients — that is the pattern that gets numbers banned; when several people who are already waiting on you need the same news, use Queue: Queue a Batch. Available on every tier.',
+				description: 'Sends a plain-text WhatsApp message to one chat (a phone number or a group JID). Returns the message ID and delivery status. This is the primary way an agent replies to or notifies someone. A link in the text gets a preview card (turn off with the Link Preview option). Set Reply To Message ID to quote a message. For files use Send Media. Never loop this over a list of recipients — that is the pattern that gets numbers banned; when several people who are already waiting on you need the same news, use Queue: Queue a Batch. Available on every tier.',
 			},
 			{
 				name: 'Send Typing',
@@ -91,7 +121,7 @@ const chatIdProperty: INodeProperties = {
 	displayOptions: {
 		show: {
 			resource: ['message'],
-			operation: ['sendText', 'sendMedia', 'sendPoll', 'sendLocation', 'sendContact', 'getAiContext', 'react', 'markRead', 'sendTyping'],
+			operation: ['sendText', 'sendMedia', 'sendPoll', 'sendLocation', 'sendContact', 'sendEvent', 'sendProduct', 'getAiContext', 'react', 'markRead', 'sendTyping', 'edit', 'revoke', 'pin'],
 		},
 	},
 };
@@ -184,7 +214,7 @@ export const messageFields: INodeProperties[] = [
 		type: 'collection',
 		placeholder: 'Add Option',
 		default: {},
-		displayOptions: { show: { resource: ['message'], operation: ['sendText', 'sendMedia', 'sendPoll', 'sendLocation', 'sendContact'] } },
+		displayOptions: { show: { resource: ['message'], operation: ['sendText', 'sendMedia', 'sendPoll', 'sendLocation', 'sendContact', 'sendEvent', 'sendProduct'] } },
 		options: [
 			{
 				displayName: 'Priority',
@@ -216,6 +246,82 @@ export const messageFields: INodeProperties[] = [
 					'Quote an existing message so this send appears as a threaded reply to it. Pass a message ID from a Trigger event, Search or an earlier send.',
 			},
 		],
+	},
+	{
+		displayName: 'Options',
+		name: 'textOptions',
+		type: 'collection',
+		placeholder: 'Add Option',
+		default: {},
+		displayOptions: { show: { resource: ['message'], operation: ['sendText'] } },
+		options: [
+			{
+				displayName: 'Link Preview',
+				name: 'linkPreview',
+				type: 'boolean',
+				default: true,
+				description: 'Whether a link in the text gets a preview card (title and thumbnail). On by default; turn off to send the bare link.',
+			},
+		],
+	},
+
+	// ── Send Event ──
+	{
+		displayName: 'Event Name',
+		name: 'eventName',
+		type: 'string',
+		default: '',
+		required: true,
+		placeholder: 'Consultation with Dr. Sami',
+		description: 'The event title (≤255 chars)',
+		displayOptions: { show: { resource: ['message'], operation: ['sendEvent'] } },
+	},
+	{
+		displayName: 'Start Time',
+		name: 'eventStartTime',
+		type: 'dateTime',
+		default: '',
+		required: true,
+		description: 'When the event starts',
+		displayOptions: { show: { resource: ['message'], operation: ['sendEvent'] } },
+	},
+	{
+		displayName: 'Event Options',
+		name: 'eventOptions',
+		type: 'collection',
+		placeholder: 'Add Option',
+		default: {},
+		displayOptions: { show: { resource: ['message'], operation: ['sendEvent'] } },
+		options: [
+			{
+				displayName: 'Call Link',
+				name: 'call',
+				type: 'options',
+				default: 'video',
+				description: 'Attach a WhatsApp call link to the invite (for an online meeting)',
+				options: [
+					{ name: 'Audio Call', value: 'audio' },
+					{ name: 'Video Call', value: 'video' },
+				],
+			},
+			{ displayName: 'Description', name: 'description', type: 'string', typeOptions: { rows: 3 }, default: '', description: 'Event details (≤2048 chars)' },
+			{ displayName: 'End Time', name: 'endTime', type: 'dateTime', default: '', description: 'When the event ends — must be after the start time' },
+			{ displayName: 'Latitude', name: 'latitude', type: 'number', typeOptions: { numberPrecision: 6, minValue: -90, maxValue: 90 }, default: 0, description: 'Place latitude (set together with Longitude). Never guess coordinates.' },
+			{ displayName: 'Longitude', name: 'longitude', type: 'number', typeOptions: { numberPrecision: 6, minValue: -180, maxValue: 180 }, default: 0, description: 'Place longitude (set together with Latitude)' },
+			{ displayName: 'Place Address', name: 'address', type: 'string', default: '', description: 'Street address of the place' },
+			{ displayName: 'Place Name', name: 'locationName', type: 'string', default: '', description: 'Name of the place' },
+		],
+	},
+
+	// ── Send Product ──
+	{
+		displayName: 'Product ID',
+		name: 'productId',
+		type: 'string',
+		default: '',
+		required: true,
+		description: 'The ID of a visible product in this WhatsApp Business number\'s own catalog',
+		displayOptions: { show: { resource: ['message'], operation: ['sendProduct'] } },
 	},
 
 	// ── Send Poll ──
@@ -342,6 +448,57 @@ export const messageFields: INodeProperties[] = [
 		placeholder: '👍',
 		description: 'A single emoji. Leave empty to remove your existing reaction.',
 		displayOptions: { show: { resource: ['message'], operation: ['react'] } },
+	},
+
+	// ── Edit / Delete for Everyone / Pin ──
+	{
+		displayName: 'Message ID',
+		name: 'messageId',
+		type: 'string',
+		default: '',
+		required: true,
+		description: 'A message YOUR account sent — the message ID returned by the send (or carried on a Message Sent trigger event)',
+		displayOptions: { show: { resource: ['message'], operation: ['edit', 'revoke'] } },
+	},
+	{
+		displayName: 'Message ID',
+		name: 'messageId',
+		type: 'string',
+		default: '',
+		required: true,
+		description: 'The message to pin — yours or theirs. Pass a message ID from a Trigger event, Search or an earlier send.',
+		displayOptions: { show: { resource: ['message'], operation: ['pin'] } },
+	},
+	{
+		displayName: 'New Text',
+		name: 'text',
+		type: 'string',
+		typeOptions: { rows: 4 },
+		default: '',
+		required: true,
+		description: 'The complete new text (≤4096 chars) — it replaces the old text, it is not appended',
+		displayOptions: { show: { resource: ['message'], operation: ['edit'] } },
+	},
+	{
+		displayName: 'Pinned',
+		name: 'pinned',
+		type: 'boolean',
+		default: true,
+		description: 'Whether to pin the message. Turn off to unpin it.',
+		displayOptions: { show: { resource: ['message'], operation: ['pin'] } },
+	},
+	{
+		displayName: 'Duration',
+		name: 'pinDuration',
+		type: 'options',
+		default: '7d',
+		description: 'How long the message stays pinned',
+		options: [
+			{ name: '24 Hours', value: '24h' },
+			{ name: '7 Days', value: '7d' },
+			{ name: '30 Days', value: '30d' },
+		],
+		displayOptions: { show: { resource: ['message'], operation: ['pin'], pinned: [true] } },
 	},
 
 	// ── Mark Read ──

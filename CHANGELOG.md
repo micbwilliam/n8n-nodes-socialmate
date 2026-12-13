@@ -11,10 +11,28 @@ Mirrors SocialMate 3.2.0 (the Claude Agent's business analyser).
   sections that changed and the `source` (apply, save or revert). `GET /v1/agents/:id/business/versions`.
 - **Trigger event `business.profile_updated` (Pro)**: `{accountId, agentId, version, sections}` when
   the owner applies an analysis, edits or reverts the profile (49 → 50 events; Free stays 9).
-- Contract fixture synced to the app (102 endpoints, 50 events).
+- **Message → Edit**: replace the text of a message your account sent; WhatsApp shows "Edited". Your
+  own text messages, within 15 minutes (422 `reason` not_own / not_text / too_old).
+  `POST /v1/accounts/:id/messages/:messageId/edit`. Requires Pro.
+- **Message → Delete for Everyone**: the recipient sees "This message was deleted". Your own
+  messages, within 48 hours. `POST …/messages/:messageId/revoke`. Requires Pro.
+- **Message → Pin / Unpin**: pin a message (yours or theirs) for 24 h, 7 d or 30 d, or unpin it.
+  `POST …/messages/:messageId/pin`. Requires Pro. Edit, delete and pin ride the signal lane — no
+  send budget, no risk impact.
+- **Message → Send Event**: a WhatsApp event invite (title, start/end, details, place, optional
+  audio/video call link). Requires Pro; never auto-queued (a block is returned as `blocked: true`).
+- **Message → Send Product**: a product card from the number's own WhatsApp Business catalog
+  (404 for an unknown or hidden id, 422 when it has no image). Requires Pro; never auto-queued.
+- **Message → Send Text → Link Preview** option: links now get a preview card by default; turn it
+  off to send the bare link. Every send also inherits the chat's disappearing-message timer
+  (server side, nothing to set).
+- **Contact → Get WhatsApp Profile**: the contact's live WhatsApp "about" and, for a WhatsApp
+  Business account, its business profile. Every tier; can take ~10 s (`isBusiness: false` may also
+  mean WhatsApp did not answer in time).
+- Contract fixture synced to the app (106 endpoints, 50 events).
 
 ### Changed
-- README: the MCP server's tool count (59 → 62).
+- README: the MCP server's tool count (59 → 68).
 
 ## [2.9.0] — Unreleased
 

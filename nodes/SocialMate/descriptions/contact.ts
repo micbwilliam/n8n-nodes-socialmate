@@ -21,6 +21,12 @@ export const contactOperations: INodeProperties[] = [
 				description: 'Finds WhatsApp contacts by name, phone or JID, or lists them all. Returns each contact\'s ID, name, phone and JID. Use this to resolve who to message before sending — pass a returned phone number or JID as the chatId of Send Text.',
 			},
 			{
+				name: 'Get WhatsApp Profile',
+				value: 'getWhatsAppProfile',
+				action: 'Get the live profile of a contact',
+				description: 'Asks WhatsApp, live, for a contact\'s own profile: their "about" line and, if they write from a WhatsApp Business account, its business profile (category, description, website). Returns {contactId, about, aboutSetAt, isBusiness, business}. Use to know who you are talking to before replying — a shop owner or a consumer. about is null when the contact hides it. Can take up to ~10 seconds, because a non-business contact never answers the business query, so isBusiness: false means "not a business" OR "WhatsApp did not answer in time". For the record SocialMate keeps (name, notes, tags) use Get. The account must be connected. Available on every tier.',
+			},
+			{
 				name: 'Update',
 				value: 'update',
 				action: 'Update a contact',
@@ -40,6 +46,15 @@ export const contactFields: INodeProperties[] = [
 		required: true,
 		description: 'The contact\'s ID, as returned by Get Many or an incoming-message trigger payload (e.g. {{$JSON.data.senderId}}). Returns that contact\'s name, phone and JID.',
 		displayOptions: { show: { resource: ['contact'], operation: ['get'] } },
+	},
+	{
+		displayName: 'Contact ID',
+		name: 'contactId',
+		type: 'string',
+		default: '',
+		required: true,
+		description: 'The contact to look up — an ID from Get Many / a trigger payload (e.g. {{$JSON.data.senderId}}), a phone number in full international format, or a JID',
+		displayOptions: { show: { resource: ['contact'], operation: ['getWhatsAppProfile'] } },
 	},
 	{
 		displayName: 'Contact ID',

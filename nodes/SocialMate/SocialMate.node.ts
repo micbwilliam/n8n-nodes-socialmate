@@ -253,6 +253,15 @@ export class SocialMate implements INodeType {
 					if (operation === 'get') {
 						const contactId = this.getNodeParameter('contactId', i) as string;
 						responseData = await socialmateApiRequest.call(this, 'GET', `/v1/accounts/${acc()}/contacts/${contactId}`);
+					} else if (operation === 'getWhatsAppProfile') {
+						// Asked live from WhatsApp — a non-business contact never answers the
+						// business query, so this can take ~10 s.
+						const contactId = this.getNodeParameter('contactId', i) as string;
+						responseData = await socialmateApiRequest.call(
+							this,
+							'GET',
+							`/v1/accounts/${acc()}/contacts/${encodeURIComponent(contactId)}/whatsapp-profile`,
+						);
 					} else if (operation === 'update') {
 						// Agent Memory: save what the agent learned. Only fields the user
 						// added are sent, so an omitted field is left unchanged on the app.
@@ -279,7 +288,7 @@ export class SocialMate implements INodeType {
 				else if (resource === 'message') {
 					// Every operation that produces a chat bubble shares one path: build
 					// the content block, then POST /messages with the shared send options.
-					const CONTENT_OPS = ['sendText', 'sendMedia', 'sendPoll', 'sendLocation', 'sendContact'];
+					const CONTENT_OPS = ['sendText', 'sendMedia', 'sendPoll', 'sendLocation', 'sendContact', 'sendEvent', 'sendProduct'];
 					if (CONTENT_OPS.includes(operation)) {
 						const chatId = normalizeChatId(this.getNodeParameter('chatId', i) as string);
 						const sendOptions = this.getNodeParameter('sendOptions', i, {}) as IDataObject;
@@ -287,6 +296,9 @@ export class SocialMate implements INodeType {
 
 						if (operation === 'sendText') {
 							body.text = this.getNodeParameter('text', i) as string;
+							const textOptions = this.getNodeParameter('textOptions', i, {}) as IDataObject;
+							// Previews are on by default server-side; only an explicit opt-out is sent.
+							if (textOptions.linkPreview === false) body.linkPreview = false;
 						} else if (operation === 'sendMedia') {
 							const mediaType = this.getNodeParameter('mediaType', i) as string;
 							const mediaSource = this.getNodeParameter('mediaSource', i) as string;
@@ -315,6 +327,33 @@ export class SocialMate implements INodeType {
 								options,
 								selectableCount: this.getNodeParameter('pollSelectableCount', i, 1) as number,
 							};
+						} else if (operation === 'sendEvent') {
+							const o = this.getNodeParameter('eventOptions', i, {}) as IDataObject;
+							const startTime = toUnixMs(this.getNodeParameter('eventStartTime', i));
+							if (startTime === null) {
+								throw new NodeOperationError(this.getNode(), 'Start Time is not a valid date-time', { itemIndex: i });
+							}
+							const endTime = toUnixMs(o.endTime);
+							if (o.endTime && endTime === null) {
+								throw new NodeOperationError(this.getNode(), 'End Time is not a valid date-time', { itemIndex: i });
+							}
+							const location: IDataObject = {};
+							if (o.locationName) location.name = o.locationName;
+							if (o.address) location.address = o.address;
+							if (o.latitude !== undefined && o.longitude !== undefined) {
+								location.latitude = o.latitude;
+								location.longitude = o.longitude;
+							}
+							body.event = {
+								name: this.getNodeParameter('eventName', i) as string,
+								startTime,
+								...(endTime !== null ? { endTime } : {}),
+								...(o.description ? { description: o.description } : {}),
+								...(Object.keys(location).length ? { location } : {}),
+								...(o.call ? { call: o.call } : {}),
+							};
+						} else if (operation === 'sendProduct') {
+							body.product = { productId: this.getNodeParameter('productId', i) as string };
 						} else if (operation === 'sendLocation') {
 							const extra = this.getNodeParameter('locationOptions', i, {}) as IDataObject;
 							body.location = {
@@ -370,6 +409,25 @@ export class SocialMate implements INodeType {
 							`/v1/accounts/${acc()}/messages/${encodeURIComponent(messageId)}/reaction`,
 							{ chatId, emoji: this.getNodeParameter('emoji', i, '') as string },
 						);
+					} else if (operation === 'edit' || operation === 'revoke' || operation === 'pin') {
+						const chatId = normalizeChatId(this.getNodeParameter('chatId', i) as string);
+						const messageId = encodeURIComponent(this.getNodeParameter('messageId', i) as string);
+						const path = `/v1/accounts/${acc()}/messages/${messageId}`;
+						if (operation === 'edit') {
+							responseData = await socialmateApiRequest.call(this, 'POST', `${path}/edit`, {
+								chatId,
+								text: this.getNodeParameter('text', i) as string,
+							});
+						} else if (operation === 'revoke') {
+							responseData = await socialmateApiRequest.call(this, 'POST', `${path}/revoke`, { chatId });
+						} else {
+							const pinned = this.getNodeParameter('pinned', i, true) as boolean;
+							responseData = await socialmateApiRequest.call(this, 'POST', `${path}/pin`, {
+								chatId,
+								pinned,
+								...(pinned ? { duration: this.getNodeParameter('pinDuration', i, '7d') as string } : {}),
+							});
+						}
 					} else if (operation === 'markRead') {
 						const chatId = normalizeChatId(this.getNodeParameter('chatId', i) as string);
 						const raw = (this.getNodeParameter('messageIds', i, '') as string).trim();

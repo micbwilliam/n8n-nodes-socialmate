@@ -95,9 +95,9 @@ Operations marked **Pro** require a SocialMate Pro license; on Free they return 
 
 | Resource | Free | Pro |
 |---|---|---|
-| **Message** | Send Text (with Reply To) · React · Mark Read · Send Typing | Send Media · Send Poll · Get Poll Results · Send Location · Send Contact · Get AI Context · Search / List history |
+| **Message** | Send Text (with Reply To; links get a preview card — Link Preview off sends the bare link) · React · Mark Read · Send Typing | Send Media · Send Poll · Get Poll Results · Send Location · Send Contact · Send Event (a WhatsApp event invite) · Send Product (a card from your own WhatsApp Business catalog) · Edit (your own text, within 15 min) · Delete for Everyone (your own, within 48 h) · Pin / Unpin (24 h · 7 d · 30 d) · Get AI Context · Search / List history |
 | **Chat** | Get Many | — |
-| **Contact** | Get · Get Many | Update (Agent Memory — save a name/notes/tags your agent learned) |
+| **Contact** | Get · Get Many · Get WhatsApp Profile (their "about" and business profile, asked live) | Update (Agent Memory — save a name/notes/tags your agent learned) |
 | **Group** | Get Many · Get · Get Invite Link | Create · Update Participants · Set Subject · Set Description · Leave |
 | **Media** | Get Many · Get · Get Stats · Download File · Download Thumbnail · Get Download Queue | Force Download · Delete · Run Cleanup · Set Context (Agent Memory — cache an AI description) |
 | **Queue** | Get Status · Get Items · Get Batches | Enqueue · Queue a Batch · Pause · Resume · Cancel/Retry Item · Cancel/Retry Batch |
@@ -153,7 +153,7 @@ before replying — a combination no official / Business-API node offers.
 > call the operation from a normal (non-agent) node, or use **MCP** (below), which bypasses it.
 
 **Prefer MCP (Claude Desktop / Cursor / any client)?** SocialMate ships a native **Model Context
-Protocol** server, `socialmate-mcp`, exposing 62 WhatsApp tools (see **API & Integrations → MCP** in
+Protocol** server, `socialmate-mcp`, exposing 68 WhatsApp tools (see **API & Integrations → MCP** in
 the app for the copy-paste config), plus an n8n MCP Server Trigger recipe. One thing to know: MCP is
 request/response with **no inbound push**, so to auto-react to incoming messages you either poll the
 `whatsapp_fetch_new_messages` tool or drive the loop from the **SocialMate Trigger** below. Full
