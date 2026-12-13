@@ -29,6 +29,9 @@ Mirrors SocialMate 3.2.0 (the Claude Agent's business analyser).
 - **Contact → Get WhatsApp Profile**: the contact's live WhatsApp "about" and, for a WhatsApp
   Business account, its business profile. Every tier; can take ~10 s (`isBusiness: false` may also
   mean WhatsApp did not answer in time).
+- **Agent → Update → Goal**: the finish line the Claude Agent leads every customer chat toward —
+  Sell, Book, Qualify Leads, Support, Confirm, or My Own (lead toward the Purpose, no playbook).
+  `PATCH /v1/agents/:id` `{ goal }`. Requires Pro.
 - Contract fixture synced to the app (106 endpoints, 50 events).
 
 ### Changed

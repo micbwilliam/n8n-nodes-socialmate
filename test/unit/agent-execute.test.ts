@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { IHttpRequestOptions } from 'n8n-workflow';
 import { SocialMate } from '../../nodes/SocialMate/SocialMate.node';
+import { agentFields } from '../../nodes/SocialMate/descriptions/agent';
 
 /**
  * Drives the Agent branch of SocialMate.execute() with a recording fake context
@@ -55,6 +56,15 @@ describe('Agent resource → wire shapes', () => {
 			agentUpdateFields: { autonomy: 'copilot', configVersion: 7, customPrompt: 'Be brief.' },
 		});
 		expect(calls).toEqual([{ method: 'PATCH', path: '/v1/agents/ag1', body: { autonomy: 'copilot', customPrompt: 'Be brief.', configVersion: 7 } }]);
+	});
+
+	it('Update sends the goal, and the Goal options are exactly the app\'s goals', async () => {
+		const { calls } = await run({ resource: 'agent', operation: 'update', agentId: 'ag1', agentUpdateFields: { goal: 'book' } });
+		expect(calls).toEqual([{ method: 'PATCH', path: '/v1/agents/ag1', body: { goal: 'book' } }]);
+		const update = agentFields.find((f) => f.name === 'agentUpdateFields');
+		const goal = (update?.options as Array<{ name: string; options?: Array<{ value: string }> }>).find((o) => o.name === 'goal');
+		// The app's AGENT_GOALS (src/shared/agent/types.ts); PATCH /v1/agents/:id drops anything else.
+		expect(goal?.options?.map((o) => o.value).sort()).toEqual(['book', 'confirm', 'custom', 'lead', 'sell', 'support']);
 	});
 
 	it('Get Usage passes the range; approvals/handoffs pass status', async () => {

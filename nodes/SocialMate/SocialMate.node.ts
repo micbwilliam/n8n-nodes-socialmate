@@ -684,7 +684,7 @@ export class SocialMate implements INodeType {
 							// lock — a stale one answers 409 version_conflict.
 							const fields = this.getNodeParameter('agentUpdateFields', i, {}) as IDataObject;
 							const body: IDataObject = {};
-							for (const key of ['name', 'purpose', 'autonomy', 'customPrompt'] as const) {
+							for (const key of ['name', 'goal', 'purpose', 'autonomy', 'customPrompt'] as const) {
 								if (fields[key] !== undefined) body[key] = fields[key];
 							}
 							if (typeof fields.configVersion === 'number' && fields.configVersion > 0) body.configVersion = fields.configVersion;
