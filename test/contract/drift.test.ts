@@ -105,6 +105,8 @@ const NODE_ENDPOINTS: string[] = [
 	'POST /v1/agents/:id/events',
 	'GET /v1/agents/:id/knowledge',
 	'POST /v1/agents/:id/knowledge',
+	'GET /v1/agents/:id/business',
+	'GET /v1/agents/:id/business/versions',
 ];
 
 /**
@@ -177,8 +179,8 @@ describe('Webhook event drift vs the app', () => {
 	const nodeAll = EVENT_OPTIONS.map((e) => e.value);
 	const nodeFree = EVENT_OPTIONS.filter((e) => !e.name.includes('(Pro)')).map((e) => e.value);
 
-	it('exposes exactly the app\'s 49 events', () => {
-		expect(nodeAll.length).toBe(49);
+	it('exposes exactly the app\'s 50 events', () => {
+		expect(nodeAll.length).toBe(50);
 		expect([...nodeAll].sort()).toEqual([...facts.webhookEvents.all].sort());
 	});
 

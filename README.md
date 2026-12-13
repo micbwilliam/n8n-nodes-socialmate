@@ -102,7 +102,7 @@ Operations marked **Pro** require a SocialMate Pro license; on Free they return 
 | **Media** | Get Many · Get · Get Stats · Download File · Download Thumbnail · Get Download Queue | Force Download · Delete · Run Cleanup · Set Context (Agent Memory — cache an AI description) |
 | **Queue** | Get Status · Get Items · Get Batches | Enqueue · Queue a Batch · Pause · Resume · Cancel/Retry Item · Cancel/Retry Batch |
 | **Account** | Get Many · Get · Get Anti-Ban Status · Get Proxy (masked) | Set Proxy · Clear Proxy *(need an `admin`-scope key)* |
-| **Agent** (the Claude Agent — SocialMate's built-in AI agent, built on Anthropic's Claude Agent SDK; model of your choice) | — | Get Many · Get · Get Usage · Get Usage Summary · Get Approvals · Get Handoffs · Get Knowledge · Send Event *(`send` scope)* · Update · Pause · Resume · Decide Approval · Take Over Chat · Release Chat · Reply in Chat · Add Knowledge *(these last eight need an `admin`-scope key)* |
+| **Agent** (the Claude Agent — SocialMate's built-in AI agent, built on Anthropic's Claude Agent SDK; model of your choice) | — | Get Many · Get · Get Usage · Get Usage Summary · Get Approvals · Get Handoffs · Get Knowledge · Get Business Profile · Get Business Profile Versions · Send Event *(`send` scope)* · Update · Pause · Resume · Decide Approval · Take Over Chat · Release Chat · Reply in Chat · Add Knowledge *(these last eight need an `admin`-scope key)* |
 | **Status** (WhatsApp Statuses / stories, read-only — never marks one viewed) | Get Many *(last 24 hours)* | Get Many over the 30-day archive |
 | **Sync** | Get Status | Trigger |
 | **Webhook** | Get Many · Get · Create · Update · Delete · Test · Get Deliveries *(Free: 2 endpoints in total, Free events only)* | — |
@@ -153,7 +153,7 @@ before replying — a combination no official / Business-API node offers.
 > call the operation from a normal (non-agent) node, or use **MCP** (below), which bypasses it.
 
 **Prefer MCP (Claude Desktop / Cursor / any client)?** SocialMate ships a native **Model Context
-Protocol** server, `socialmate-mcp`, exposing 59 WhatsApp tools (see **API & Integrations → MCP** in
+Protocol** server, `socialmate-mcp`, exposing 62 WhatsApp tools (see **API & Integrations → MCP** in
 the app for the copy-paste config), plus an n8n MCP Server Trigger recipe. One thing to know: MCP is
 request/response with **no inbound push**, so to auto-react to incoming messages you either poll the
 `whatsapp_fetch_new_messages` tool or drive the loop from the **SocialMate Trigger** below. Full
@@ -179,13 +179,14 @@ send budget — an agent can be human without spending its message allowance.
 
 ## Trigger events
 
-The **SocialMate Trigger** covers all **49 events**. **9 are available on Free** —
+The **SocialMate Trigger** covers all **50 events**. **9 are available on Free** —
 `message.received`, `message.sent`, `account.connected`, `account.disconnected`,
 `tunnel.url_changed`, `tunnel.stopped`, `license.activated`, `license.deactivated`,
-`license.tier_changed`; the other **40** (incl. `tunnel.started`, the delivery receipts
+`license.tier_changed`; the other **41** (incl. `tunnel.started`, the delivery receipts
 `message.delivered` / `message.read`, the conversational events `message.reaction` /
 `poll.vote` / `group.participants_updated`, `status.received` (a contact posted a Status), the Agent Memory `media.context_updated` event,
-the High-Volume Mode `account.danger_mode_*` events and the 13 Claude Agent events) require
+the High-Volume Mode `account.danger_mode_*` events, the 13 Claude Agent events and
+`business.profile_updated`) require
 Pro and are labelled `(Pro)` in the picker. On a Free server, picking a `(Pro)` event makes
 activation fail with a "requires Pro" error naming the event — it is refused, not silently
 filtered. Free also allows **2 webhook endpoints in total** (disabled endpoints count), and
@@ -210,7 +211,7 @@ The events:
 - **Media:** `media.discovered`, `media.downloaded`, `media.failed`, `media.deleted`, `media.context_updated`
 - **Smart queue:** `queue.item.enqueued`, `queue.item.processing`, `queue.item.sent`, `queue.item.failed`, `queue.item.cancelled`, `queue.batch.created`, `queue.batch.completed`, `queue.batch.cancelled`
 - **License:** `license.activated`, `license.deactivated`, `license.tier_changed`
-- **Native AI agent** (Pro): `agent.reply_sent`, `agent.draft_created`, `agent.approval_requested`, `agent.approval_decided`, `agent.handoff_requested`, `agent.handoff_resolved`, `agent.paused`, `agent.resumed`, `agent.budget_warning`, `agent.injection_detected`, `agent.job_failed`, `agent.lead_captured`, `connector.revoked`
+- **Native AI agent** (Pro): `agent.reply_sent`, `agent.draft_created`, `agent.approval_requested`, `agent.approval_decided`, `agent.handoff_requested`, `agent.handoff_resolved`, `agent.paused`, `agent.resumed`, `agent.budget_warning`, `agent.injection_detected`, `agent.job_failed`, `agent.lead_captured`, `connector.revoked`, `business.profile_updated` (the owner applied, edited or reverted the agent's Business profile — read it with **Agent → Get Business Profile**)
 
 > **Delivery receipts.** `message.sent` only means "handed to WhatsApp". `message.delivered` and
 > `message.read` close the loop — but a contact with read receipts turned off never produces

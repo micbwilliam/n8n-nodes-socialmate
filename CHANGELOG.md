@@ -1,3 +1,21 @@
+## [2.10.0] — Unreleased
+
+Mirrors SocialMate 3.2.0 (the Claude Agent's business analyser).
+
+### Added
+- **Agent → Get Business Profile**: what the agent knows about the business (products and prices,
+  opening hours, policies, FAQs, links), with the profile version and last change. Every value
+  carries where it came from (`prov`) and `locked` when the owner wrote it. Read-only: the analysis
+  and its review stay in the app. `GET /v1/agents/:id/business`. Requires Pro.
+- **Agent → Get Business Profile Versions**: the last 10 profile versions, newest first, with the
+  sections that changed and the `source` (apply, save or revert). `GET /v1/agents/:id/business/versions`.
+- **Trigger event `business.profile_updated` (Pro)**: `{accountId, agentId, version, sections}` when
+  the owner applies an analysis, edits or reverts the profile (49 → 50 events; Free stays 9).
+- Contract fixture synced to the app (102 endpoints, 50 events).
+
+### Changed
+- README: the MCP server's tool count (59 → 62).
+
 ## [2.9.0] — Unreleased
 
 Mirrors SocialMate 3.1.0.

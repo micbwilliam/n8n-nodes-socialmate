@@ -688,6 +688,10 @@ export class SocialMate implements INodeType {
 							const occurredMs = toUnixMs(opts.occurredAt);
 							if (occurredMs !== null) body.occurredAt = new Date(occurredMs).toISOString();
 							responseData = await socialmateApiRequest.call(this, 'POST', `${base}/events`, body);
+						} else if (operation === 'getBusinessProfile') {
+							responseData = await socialmateApiRequest.call(this, 'GET', `${base}/business`);
+						} else if (operation === 'getBusinessProfileVersions') {
+							responseData = await socialmateApiRequest.call(this, 'GET', `${base}/business/versions`);
 						} else if (operation === 'getKnowledge') {
 							responseData = await socialmateApiRequest.call(this, 'GET', `${base}/knowledge`);
 						} else if (operation === 'addKnowledge') {

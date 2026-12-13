@@ -72,6 +72,7 @@ export const EVENT_OPTIONS: Array<{ name: string; value: string }> = [
 	{ name: 'Agent Injection Detected (Pro)', value: 'agent.injection_detected' },
 	{ name: 'Agent Job Failed (Pro)', value: 'agent.job_failed' },
 	{ name: 'Agent Lead Captured (Pro)', value: 'agent.lead_captured' },
+	{ name: 'Business Profile Updated (Pro)', value: 'business.profile_updated' },
 	{ name: 'Connector Revoked (Pro)', value: 'connector.revoked' },
 	{ name: 'License Activated', value: 'license.activated' },
 	{ name: 'License Deactivated', value: 'license.deactivated' },

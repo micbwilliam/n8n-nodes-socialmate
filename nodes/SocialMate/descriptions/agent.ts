@@ -21,6 +21,8 @@ const AGENT_OPS_WITH_ID = [
 	'sendEvent',
 	'getKnowledge',
 	'addKnowledge',
+	'getBusinessProfile',
+	'getBusinessProfileVersions',
 ];
 
 export const agentOperations: INodeProperties[] = [
@@ -35,6 +37,8 @@ export const agentOperations: INodeProperties[] = [
 			{ name: 'Decide Approval', value: 'decideApproval', action: 'Approve or reject a held action', description: 'Approves or rejects an action the agent is holding for a person to check (an approval ID from Get Approvals). Approve sends the held messages through the anti-ban pipeline or runs the website action; reject drops it. Returns {ok, message}; a 409 means someone already decided or the approval expired. Needs an admin-scope key. Requires Pro.' },
 			{ name: 'Get', value: 'get', action: 'Get an agent', description: 'Returns one agent\'s full configuration: persona, rules, hours, escalation, budget, senses, jobs, tool policies, connectors, plus jobCatalog (every job it can be given) and configVersion. Keep configVersion to send with Update so you never overwrite a change made elsewhere. Provider secrets are never returned. Requires Pro.' },
 			{ name: 'Get Approvals', value: 'getApprovals', action: 'Get approvals', description: 'Lists actions the agent is holding for approval, each with what it wants to do (summary, preview), the chat and when it expires. Decide them with Decide Approval. Use it to build an approval queue outside the app (Slack, email, your own screen). Requires Pro.' },
+			{ name: 'Get Business Profile', value: 'getBusinessProfile', action: 'Get the business profile', description: 'Returns what the agent knows about the business (products and prices, opening hours, policies, FAQs, links) with the profile version and when it last changed. Each value says where it came from (prov: source, URL, quote, confidence) and is marked locked when the owner wrote it. Read-only: the analysis and its review happen in the app. Pair with the business.profile_updated trigger to keep a copy fresh. Requires Pro.' },
+			{ name: 'Get Business Profile Versions', value: 'getBusinessProfileVersions', action: 'Get business profile versions', description: 'Lists when the business profile changed and which sections, newest first (the last 10 versions). source is apply (an analysis was applied), save (the owner edited it) or revert. Requires Pro.' },
 			{ name: 'Get Handoffs', value: 'getHandoffs', action: 'Get handoffs', description: 'Lists chats the agent handed to a person, with the reason and trigger (keyword, failures, agent, budget or takeover). Hand a chat back with Release Chat, or answer it with Reply in Chat. Requires Pro.' },
 			{ name: 'Get Knowledge', value: 'getKnowledge', action: 'Get knowledge entries', description: 'Lists what the agent can look up when it answers: its own entries plus entries shared across the account (agentId null), each with a token estimate. Requires Pro.' },
 			{ name: 'Get Many', value: 'getMany', action: 'Get many agents', description: 'Lists the agents this API key can see (one per WhatsApp account) with status, autonomy, model and today\'s numbers (conversations, replies, tokens, cost), plus open hand-offs and pending approvals. Use it to find an agent ID. Requires Pro.' },

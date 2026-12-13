@@ -130,6 +130,11 @@ describe('Agent resource → wire shapes', () => {
 		expect(calls).toEqual([{ method: 'POST', path: '/v1/agents/ag1/knowledge', body: { content: 'Q: Hours?\nA: 9-5.', kind: 'qa', title: 'Hours', shared: true } }]);
 	});
 
+	it('Get Business Profile / Versions are plain GETs under the agent', async () => {
+		expect((await run({ resource: 'agent', operation: 'getBusinessProfile', agentId: 'ag 1' })).calls).toEqual([{ method: 'GET', path: '/v1/agents/ag%201/business' }]);
+		expect((await run({ resource: 'agent', operation: 'getBusinessProfileVersions', agentId: 'ag1' })).calls).toEqual([{ method: 'GET', path: '/v1/agents/ag1/business/versions' }]);
+	});
+
 	it('Pause / Resume post with no body', async () => {
 		expect((await run({ resource: 'agent', operation: 'pause', agentId: 'ag1' })).calls).toEqual([{ method: 'POST', path: '/v1/agents/ag1/pause' }]);
 		expect((await run({ resource: 'agent', operation: 'resume', agentId: 'ag1' })).calls).toEqual([{ method: 'POST', path: '/v1/agents/ag1/resume' }]);
