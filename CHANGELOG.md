@@ -32,6 +32,12 @@ Mirrors SocialMate 3.2.0 (the Claude Agent's business analyser).
 - **Agent → Update → Goal**: the finish line the Claude Agent leads every customer chat toward —
   Sell, Book, Qualify Leads, Support, Confirm, or My Own (lead toward the Purpose, no playbook).
   `PATCH /v1/agents/:id` `{ goal }`. Requires Pro.
+- Behaviour notes (descriptions only): Get WhatsApp Profile works for a stored contact or existing chat
+  (404 otherwise), is cached 24 h, allows 20 fresh lookups/min per account (429 `lookup_rate_limit`)
+  and is refused while the account is paused or banned; Edit and Delete for Everyone need the message
+  to belong to the chat (404), Edit allows 3 edits (422 `limit`) and not on deleted messages (422
+  `deleted`), quiet hours or duplicate-text protection can refuse it (429); Unpin is refused (429)
+  while paused or banned; Send Event times are milliseconds and implausible ones are refused (400).
 - Contract fixture synced to the app (106 endpoints, 50 events).
 
 ### Changed

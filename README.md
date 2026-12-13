@@ -95,9 +95,9 @@ Operations marked **Pro** require a SocialMate Pro license; on Free they return 
 
 | Resource | Free | Pro |
 |---|---|---|
-| **Message** | Send Text (with Reply To; links get a preview card — Link Preview off sends the bare link) · React · Mark Read · Send Typing | Send Media · Send Poll · Get Poll Results · Send Location · Send Contact · Send Event (a WhatsApp event invite) · Send Product (a card from your own WhatsApp Business catalog) · Edit (your own text, within 15 min) · Delete for Everyone (your own, within 48 h) · Pin / Unpin (24 h · 7 d · 30 d) · Get AI Context · Search / List history |
+| **Message** | Send Text (with Reply To; links get a preview card — Link Preview off sends the bare link) · React · Mark Read · Send Typing | Send Media · Send Poll · Get Poll Results · Send Location · Send Contact · Send Event (a WhatsApp event invite; times in ms, no past start, none over a year ahead) · Send Product (a card from your own WhatsApp Business catalog) · Edit (your own text, within 15 min, max 3 edits, in the same chat) · Delete for Everyone (your own, within 48 h, in the same chat) · Pin / Unpin (24 h · 7 d · 30 d; unpin refused while paused or banned) · Get AI Context · Search / List history |
 | **Chat** | Get Many | — |
-| **Contact** | Get · Get Many · Get WhatsApp Profile (their "about" and business profile, asked live) | Update (Agent Memory — save a name/notes/tags your agent learned) |
+| **Contact** | Get · Get Many · Get WhatsApp Profile (their "about" and business profile, asked live; stored contacts or existing chats only, cached 24 h, 20 fresh lookups/min) | Update (Agent Memory — save a name/notes/tags your agent learned) |
 | **Group** | Get Many · Get · Get Invite Link | Create · Update Participants · Set Subject · Set Description · Leave |
 | **Media** | Get Many · Get · Get Stats · Download File · Download Thumbnail · Get Download Queue | Force Download · Delete · Run Cleanup · Set Context (Agent Memory — cache an AI description) |
 | **Queue** | Get Status · Get Items · Get Batches | Enqueue · Queue a Batch · Pause · Resume · Cancel/Retry Item · Cancel/Retry Batch |

@@ -12,13 +12,13 @@ export const messageOperations: INodeProperties[] = [
 				name: 'Delete for Everyone',
 				value: 'revoke',
 				action: 'Delete a message for everyone',
-				description: 'Deletes a message YOUR account sent, for everyone in the chat — the recipient sees "This message was deleted". Use only to take back a real mistake (a wrong customer detail, the wrong file); it cannot be undone. Only your own messages, within 48 hours: otherwise SocialMate answers 422 with reason not_own or too_old (404 when the message is not found). Returns {ok, messageId, chatId, revoked: true}. Signal lane — no message-send budget, no risk impact; a 429 means the signal rate limit was hit. Requires Pro.',
+				description: 'Deletes a message YOUR account sent, for everyone in the chat — the recipient sees "This message was deleted". Use only to take back a real mistake (a wrong customer detail, the wrong file); it cannot be undone. Only your own messages, within 48 hours: otherwise SocialMate answers 422 with reason not_own or too_old (404 when the message is not found). The message must belong to the given chat (404 otherwise); an already deleted message answers 422 deleted. Returns {ok, messageId, chatId, revoked: true}. Signal lane — no message-send budget, no risk impact; a 429 means the signal rate limit was hit. Requires Pro.',
 			},
 			{
 				name: 'Edit',
 				value: 'edit',
 				action: 'Edit a sent message',
-				description: 'Replaces the text of a message YOUR account sent with the full new text — WhatsApp shows it as "Edited". Use to fix a typo or a wrong price or time right after sending, instead of sending a "*correction". Only your own text messages, within WhatsApp\'s 15-minute edit window: otherwise SocialMate answers 422 with reason not_own, not_text or too_old (404 when the message is not found). Returns {ok, messageId, chatId, edited: true}. Signal lane — no message-send budget, no risk impact; a 429 means the signal rate limit was hit. Requires Pro.',
+				description: 'Replaces the text of a message YOUR account sent with the full new text — WhatsApp shows it as "Edited". Use to fix a typo or a wrong price or time right after sending, instead of sending a "*correction". Only your own text messages, within WhatsApp\'s 15-minute edit window: otherwise SocialMate answers 422 with reason not_own, not_text or too_old (404 when the message is not found). The message must belong to the given chat (404 otherwise); at most 3 edits per message (422 limit); a deleted message cannot be edited (422 deleted); quiet hours or duplicate-text protection can refuse it (429). Returns {ok, messageId, chatId, edited: true}. Signal lane — no message-send budget, no risk impact; a 429 means the signal rate limit was hit. Requires Pro.',
 			},
 			{
 				name: 'Get AI Context',
@@ -42,7 +42,7 @@ export const messageOperations: INodeProperties[] = [
 				name: 'Pin / Unpin',
 				value: 'pin',
 				action: 'Pin or unpin a message',
-				description: 'Pins a message (yours or theirs) to the top of the chat for 24 hours, 7 days or 30 days, or unpins it (turn Pinned off). Use for what the person will need to find later — an order summary, a booking confirmation, payment details. Returns {ok, messageId, chatId, pinned, duration} (duration is null after an unpin); 404 when the message is not found. Signal lane — no message-send budget, no risk impact (unpinning is never rate-limited). Requires Pro.',
+				description: 'Pins a message (yours or theirs) to the top of the chat for 24 hours, 7 days or 30 days, or unpins it (turn Pinned off). Use for what the person will need to find later — an order summary, a booking confirmation, payment details. Returns {ok, messageId, chatId, pinned, duration} (duration is null after an unpin); 404 when the message is not found. Signal lane — no message-send budget, no risk impact (unpinning is never rate-limited). Unpinning is refused (429) while the account is paused or banned. Requires Pro.',
 			},
 			{
 				name: 'React',
@@ -66,7 +66,7 @@ export const messageOperations: INodeProperties[] = [
 				name: 'Send Event',
 				value: 'sendEvent',
 				action: 'Send an event invite',
-				description: 'Sends a WhatsApp event invite card — a title, a start time, an optional end time, details and place, and optionally a WhatsApp call link — which the recipient can open and add to their calendar. Use to confirm a booking, a consultation or a viewing. (This is a message the person sees; to start one of SocialMate\'s own agent jobs from a business event, use Agent: Send Event.) Returns {sent: true, messageId, chatId, type, timestamp, status}. Never invent a date or a place. Unlike Send Text, an event invite cannot be auto-queued when the anti-ban limiter blocks it: the send is refused with a retry-after rather than held, so retry it later. Requires Pro.',
+				description: 'Sends a WhatsApp event invite card — a title, a start time, an optional end time, details and place, and optionally a WhatsApp call link — which the recipient can open and add to their calendar. Use to confirm a booking, a consultation or a viewing. (This is a message the person sees; to start one of SocialMate\'s own agent jobs from a business event, use Agent: Send Event.) Returns {sent: true, messageId, chatId, type, timestamp, status}. Never invent a date or a place. Times are in milliseconds: values that look like seconds, a start in the past, a start more than a year ahead, or an end that is not after the start or is more than 7 days after it are refused (400). Unlike Send Text, an event invite cannot be auto-queued when the anti-ban limiter blocks it: the send is refused with a retry-after rather than held, so retry it later. Requires Pro.',
 			},
 			{
 				name: 'Send Location',
