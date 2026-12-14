@@ -1,4 +1,4 @@
-## [2.10.0] — Unreleased
+## [2.10.0] — 2026-12-14
 
 Mirrors SocialMate 3.2.0 (the Claude Agent's business analyser).
 
@@ -43,17 +43,17 @@ Mirrors SocialMate 3.2.0 (the Claude Agent's business analyser).
 ### Changed
 - README: the MCP server's tool count (59 → 68).
 
-## [2.9.0] — Unreleased
+### Also in 2.10.0 — the unreleased 2.9.0 (Mirrors SocialMate 3.1, shipped inside 3.2.0)
 
 Mirrors SocialMate 3.1.0.
 
-### Added
+#### Added
 - **Status resource → Get Many**: the Statuses (stories) contacts posted to WhatsApp Status,
   newest first, with **Limit** and **Since (Ms)**. Read-only — nothing marks a status viewed. Free
   reads the last 24 hours, Pro the 30-day archive. Usable as an AI-Agent tool like every operation.
 - **Trigger event `status.received` (Pro)**: each status as it arrives.
 
-### Changed
+#### Changed
 - **Group → Update Participants** returns WhatsApp's answer per member: `failed` counts refusals
   and `results` lists `{ participant, jid, phone, status, ok }` (403 privacy setting, 408 recently
   left, 409 already a member). `success` stays `true` for compatibility.
