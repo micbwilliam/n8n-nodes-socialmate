@@ -5,6 +5,7 @@ import type {
 	IHttpRequestMethods,
 	IHttpRequestOptions,
 	ILoadOptionsFunctions,
+	INode,
 	IPollFunctions,
 	IWebhookFunctions,
 	JsonObject,
@@ -39,6 +40,17 @@ export class SocialMateBlockedError extends Error {
 		this.hint = block.hint;
 		this.upgrade = block.upgrade;
 	}
+}
+
+/**
+ * Hand n8n a node error for anything an operation threw: an n8n error passes
+ * through unchanged (both constructors return their own type as-is), anything
+ * else — a validation `Error`, an escaped `SocialMateBlockedError` — is wrapped
+ * in a `NodeOperationError` carrying the item index, so the UI shows it properly.
+ */
+export function asNodeError(node: INode, error: unknown, itemIndex: number): NodeApiError | NodeOperationError {
+	if (error instanceof NodeApiError || error instanceof NodeOperationError) return error;
+	return new NodeOperationError(node, error as Error, { itemIndex });
 }
 
 type RequestContext =
@@ -492,6 +504,10 @@ export async function socialmateApiRequest(
 	// eslint-disable-next-line no-constant-condition
 	while (true) {
 		let response: unknown;
+		// An anti-ban send block is thrown after the catch below (not from inside
+		// it) so the n8n scanner's require-node-api-error rule holds; the Message
+		// op still catches it by type.
+		let blocked: NonNullable<ReturnType<typeof parseAntiBanBlock>> | undefined;
 		try {
 			response = await this.helpers.httpRequestWithAuthentication.call(
 				this,
@@ -516,15 +532,17 @@ export async function socialmateApiRequest(
 				const block = parseAntiBanBlock(info);
 				const retryableSignal =
 					block?.reason === 'signal_rate_limit' && (block.retryAfterMs ?? 0) <= MAX_RETRY_SLEEP_MS;
-				if (block && !retryableSignal) throw new SocialMateBlockedError(block);
-				if (attempt < MAX_RATE_LIMIT_RETRIES) {
+				if (block && !retryableSignal) {
+					blocked = block;
+				} else if (attempt < MAX_RATE_LIMIT_RETRIES) {
 					attempt += 1;
 					await sleep(Math.min(getRetryDelayMs(info), MAX_RETRY_SLEEP_MS));
 					continue;
 				}
 			}
-			toNodeError(this, error, info, baseUrl);
+			if (!blocked) toNodeError(this, error, info, baseUrl);
 		}
+		if (blocked) throw new SocialMateBlockedError(blocked);
 		if (options.encoding) return response; // raw binary buffer (Download File / Thumbnail)
 		// Every SocialMate JSON route answers JSON; a non-empty string that does not
 		// parse is another program's 2xx page (n8n, the /admin console, a captive

@@ -40,6 +40,14 @@ module.exports = [
 	{
 		files: ['nodes/**/*.ts'],
 		plugins: { 'n8n-nodes-base': n8nNodesBase },
-		rules: preset('nodes'),
+		rules: {
+			...preset('nodes'),
+			// These legacy rules demand the string literal 'main'; n8n's verification
+			// scanner (@n8n/scan-community-package, rule
+			// @n8n/community-nodes/node-connection-type-literal) requires
+			// NodeConnectionTypes.Main instead. The scanner is the submission gate.
+			'n8n-nodes-base/node-class-description-inputs-wrong-regular-node': 'off',
+			'n8n-nodes-base/node-class-description-outputs-wrong': 'off',
+		},
 	},
 ];

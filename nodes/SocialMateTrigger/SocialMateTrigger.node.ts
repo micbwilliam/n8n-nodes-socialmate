@@ -6,6 +6,7 @@ import type {
 	IWebhookFunctions,
 	IWebhookResponseData,
 } from 'n8n-workflow';
+import { NodeConnectionTypes } from 'n8n-workflow';
 import { createHmac, randomBytes, timingSafeEqual } from 'crypto';
 
 import { socialmateApiRequest } from '../SocialMate/GenericFunctions';
@@ -90,7 +91,7 @@ export class SocialMateTrigger implements INodeType {
 		description: 'Starts a workflow when SocialMate emits a webhook event (incoming messages, connection changes, queue/sync events, …)',
 		defaults: { name: 'SocialMate Trigger' },
 		inputs: [],
-		outputs: ['main'],
+		outputs: [NodeConnectionTypes.Main],
 		credentials: [{ name: 'socialMateApi', required: true, testedBy: 'socialMateApiTest' }],
 		webhooks: [
 			{
@@ -169,8 +170,9 @@ export class SocialMateTrigger implements INodeType {
 					if (stray === ours) continue;
 					try {
 						await socialmateApiRequest.call(this, 'DELETE', `/v1/webhooks/${stray.id}`);
-					} catch {
+					} catch (error) {
 						// Best-effort — create() still registers our own endpoint.
+						this.logger.warn(`SocialMate Trigger: could not remove stray webhook ${stray.id}: ${(error as Error).message}`);
 					}
 				}
 
@@ -220,8 +222,9 @@ export class SocialMateTrigger implements INodeType {
 				if (webhookId) {
 					try {
 						await socialmateApiRequest.call(this, 'DELETE', `/v1/webhooks/${webhookId}`);
-					} catch {
+					} catch (error) {
 						// Endpoint may already be gone — deletion is best-effort.
+						this.logger.warn(`SocialMate Trigger: could not remove webhook ${webhookId}: ${(error as Error).message}`);
 					}
 					delete staticData.webhookId;
 					delete staticData.secret;

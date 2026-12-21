@@ -5,7 +5,7 @@ import type {
 	INodeType,
 	INodeTypeDescription,
 } from 'n8n-workflow';
-import { NodeOperationError } from 'n8n-workflow';
+import { NodeConnectionTypes, NodeOperationError } from 'n8n-workflow';
 
 import {
 	socialmateApiRequest,
@@ -14,6 +14,7 @@ import {
 	SOCIALMATE_CREDENTIAL,
 	SocialMateBlockedError,
 	isNotSocialMateError,
+	asNodeError,
 } from './GenericFunctions';
 import { getAccounts, getAgents, getChats, getGroups } from './methods/loadOptions';
 import { socialMateApiTest } from './methods/credentialTest';
@@ -75,8 +76,8 @@ export class SocialMate implements INodeType {
 		// tool usage (see README → "Use SocialMate as an AI Agent tool").
 		usableAsTool: true,
 		defaults: { name: 'SocialMate' },
-		inputs: ['main'],
-		outputs: ['main'],
+		inputs: [NodeConnectionTypes.Main],
+		outputs: [NodeConnectionTypes.Main],
 		credentials: [{ name: 'socialMateApi', required: true, testedBy: 'socialMateApiTest' }],
 		properties: [
 			{
@@ -391,7 +392,7 @@ export class SocialMate implements INodeType {
 									message: err.message,
 								};
 							} else {
-								throw err;
+								throw asNodeError(this.getNode(), err, i);
 							}
 						}
 					}
@@ -782,7 +783,7 @@ export class SocialMate implements INodeType {
 					returnData.push({ json: { error: (error as Error).message }, pairedItem: { item: i } });
 					continue;
 				}
-				throw error;
+				throw asNodeError(this.getNode(), error, i);
 			}
 		}
 

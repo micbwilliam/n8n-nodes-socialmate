@@ -1,3 +1,12 @@
+## [Unreleased]
+
+### Changed
+- n8n verification scanner (`@n8n/scan-community-package`) fixes: node category `Marketing` →
+  `Marketing & Content`; inputs/outputs use `NodeConnectionTypes.Main`; errors leaving an operation
+  are n8n node errors (a plain validation error is wrapped in `NodeOperationError` with its item
+  index; API errors pass through unchanged); the Trigger logs a failed best-effort webhook removal
+  instead of swallowing it. No operation, parameter or event changed.
+
 ## [2.10.0] — 2026-12-14
 
 Mirrors SocialMate 3.2.0 (the Claude Agent's business analyser).

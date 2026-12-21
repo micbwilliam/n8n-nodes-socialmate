@@ -2,7 +2,7 @@
 	"node": "n8n-nodes-socialmate.socialMate",
 	"nodeVersion": "1.0",
 	"codexVersion": "1.0",
-	"categories": ["Communication", "Marketing"],
+	"categories": ["Communication", "Marketing & Content"],
 	"alias": ["WhatsApp", "AI", "agent", "AI agent", "chatbot", "MCP", "reply", "message", "Baileys", "automation"],
 	"resources": {
 		"credentialDocumentation": [{ "url": "https://socialmate.app/docs/n8n" }],
