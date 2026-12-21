@@ -1,3 +1,12 @@
+## [Unreleased]
+
+### Added
+- **`templates/`**: five documented workflows prepared for the n8n Creator Hub (WooCommerce order
+  confirmation, Google Sheets appointment reminders, website lead welcome + Sheets log, Slack alert with
+  an after-hours reply, an AI agent with per-customer memory), each with a `.md` listing. The examples
+  test now checks them too, plus the Creator Hub rules (overview note, no credentials or pinned data).
+  Repository only: not part of the npm package.
+
 ## [2.10.0] — 2026-12-14
 
 Mirrors SocialMate 3.2.0 (the Claude Agent's business analyser).

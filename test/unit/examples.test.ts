@@ -13,6 +13,8 @@ import { MESSAGE_RECEIVED_PAYLOAD } from '../fixtures/webhook-message-received';
  * the Trigger never emits — and no test looked at examples/ at all.
  */
 const EXAMPLES_DIR = join(__dirname, '..', '..', 'examples');
+/** Creator Hub templates get every examples/ check, plus the listing rules below. */
+const TEMPLATES_DIR = join(__dirname, '..', '..', 'templates');
 const PKG = 'n8n-nodes-socialmate';
 
 interface WfNode {
@@ -45,6 +47,13 @@ const CORE_TYPES = new Set<string>([
 	'n8n-nodes-base.stickyNote',
 	'n8n-nodes-base.if',
 	'n8n-nodes-base.scheduleTrigger',
+	'n8n-nodes-base.set',
+	'n8n-nodes-base.filter',
+	'n8n-nodes-base.code',
+	'n8n-nodes-base.removeDuplicates',
+	'n8n-nodes-base.wooCommerceTrigger',
+	'n8n-nodes-base.googleSheets',
+	'n8n-nodes-base.slack',
 	'@n8n/n8n-nodes-langchain.agent',
 	'@n8n/n8n-nodes-langchain.lmChatOpenAi',
 	'@n8n/n8n-nodes-langchain.lmChatDeepSeek',
@@ -58,10 +67,13 @@ const TOOL_ONLY_PARAMS = new Set(['descriptionType', 'toolDescription']);
 /** The trigger events whose payload is `MESSAGE_RECEIVED_PAYLOAD`-shaped. */
 const MESSAGE_EVENTS = new Set(['message.received', 'message.sent']);
 
-const files = readdirSync(EXAMPLES_DIR).filter((f) => f.endsWith('.json'));
+const exampleFiles = readdirSync(EXAMPLES_DIR).filter((f) => f.endsWith('.json'));
+const templateFiles = readdirSync(TEMPLATES_DIR).filter((f) => f.endsWith('.json'));
+/** `examples/x.json` / `templates/y.json` — the label is also the path below the repo root. */
+const files = [...exampleFiles.map((f) => `examples/${f}`), ...templateFiles.map((f) => `templates/${f}`)];
 
 function load(file: string): Workflow {
-	return JSON.parse(readFileSync(join(EXAMPLES_DIR, file), 'utf8')) as Workflow;
+	return JSON.parse(readFileSync(join(__dirname, '..', '..', file), 'utf8')) as Workflow;
 }
 
 function strings(value: unknown, out: string[] = []): string[] {
@@ -102,7 +114,7 @@ function isMessageTrigger(node: WfNode | undefined): boolean {
 	return events.length > 0 && events.every((e) => MESSAGE_EVENTS.has(e));
 }
 
-describe.each(files)('examples/%s', (file) => {
+describe.each(files)('%s', (file) => {
 	const wf = load(file);
 	const byName = new Map(wf.nodes.map((n) => [n.name, n]));
 
@@ -241,6 +253,49 @@ describe('examples — the validator itself', () => {
 		expect(missingSegment(MESSAGE_RECEIVED_PAYLOAD, ['body', 'data', 'chatId'])).toBe('body');
 		expect(missingSegment(MESSAGE_RECEIVED_PAYLOAD, ['data', 'chatId'])).toBeNull();
 		expect(PACKAGE_TYPES.has(`${PKG}.socialMateTool`)).toBe(true);
-		expect(files.length).toBeGreaterThanOrEqual(10);
+		expect(exampleFiles.length).toBeGreaterThanOrEqual(10);
+		expect(templateFiles.length).toBeGreaterThanOrEqual(3);
+	});
+});
+
+/**
+ * n8n Creator Hub rules (docs.n8n.io/contribute/create-templates/): one yellow
+ * overview note of 100–300 words with How it works / Setup / Customization; no
+ * credentials, pinned data or default node names; and SocialMate's own copy rule
+ * — it is not a bulk/broadcast tool, so those words never describe it.
+ */
+describe.each(templateFiles)('templates/%s — Creator Hub rules', (file) => {
+	const raw = readFileSync(join(TEMPLATES_DIR, file), 'utf8');
+	const wf = JSON.parse(raw) as Workflow & { pinData?: Record<string, unknown> };
+	const stickies = wf.nodes.filter((n) => n.type === 'n8n-nodes-base.stickyNote');
+
+	it('has one yellow overview note, 100–300 words, with the three headings', () => {
+		const yellow = stickies.filter((n) => (n.parameters.color ?? 1) === 1);
+		expect(yellow).toHaveLength(1);
+		const content = String(yellow[0].parameters.content);
+		const words = content.replace(/[#*`>[\]()]/g, ' ').split(/\s+/).filter(Boolean).length;
+		expect(words).toBeGreaterThanOrEqual(100);
+		expect(words).toBeLessThanOrEqual(300);
+		for (const h of ['### How it works', '### Setup', '### Customization']) expect(content).toContain(h);
+		expect(content).toContain('n8n-nodes-socialmate');
+	});
+
+	it('carries no credentials, pinned data or default node names', () => {
+		expect(wf.nodes.filter((n) => 'credentials' in n).map((n) => n.name)).toEqual([]);
+		expect(Object.keys(wf.pinData ?? {})).toEqual([]);
+		const defaults = /^(SocialMate( Trigger)?|Edit Fields|Code|Filter|If|Webhook|Remove Duplicates|Google Sheets|Slack|AI Agent|Schedule Trigger)\d*$/;
+		expect(wf.nodes.filter((n) => n.type !== 'n8n-nodes-base.stickyNote' && defaults.test(n.name)).map((n) => n.name)).toEqual([]);
+	});
+
+	it('never uses bulk / broadcast / blast / mass vocabulary', () => {
+		expect(raw.match(/\b(bulk|broadcast|blast|mass)\b/gi)).toBeNull();
+	});
+
+	it('has its Creator Hub listing next to it', () => {
+		const md = join(TEMPLATES_DIR, file.replace(/\.json$/, '.md'));
+		expect(existsSync(md)).toBe(true);
+		const listing = readFileSync(md, 'utf8');
+		for (const h of ['## Description', '## Required credentials', '## Community node', '## Setup steps']) expect(listing).toContain(h);
+		expect(listing.match(/\b(bulk|broadcast|blast|mass)\b/gi)).toBeNull();
 	});
 });
