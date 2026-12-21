@@ -1,0 +1,454 @@
+{
+  "name": "Welcome website leads on WhatsApp and log them to Google Sheets with SocialMate",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Welcome website leads on WhatsApp, then log them\n\n### How it works\n1. Your website form (WordPress, Webflow, Typeform, a custom page) POSTs the lead to the **Webhook**.\n2. A Code step tidies the fields and turns the phone into an international number.\n3. Leads who ticked \"Message me on WhatsApp\" get a welcome from your own number, and their name, email and tags are saved on the contact in SocialMate.\n4. Every lead, messaged or not, is added to your Google Sheet so nobody gets lost.\n\n### Setup\n1. **Community node:** this template uses [`n8n-nodes-socialmate`](https://www.npmjs.com/package/n8n-nodes-socialmate) (tested with v2.10.0 on n8n 2.26.7). Install it under **Settings → Community Nodes** ([how](https://docs.n8n.io/integrations/community-nodes/installation/)). It is not a verified node yet, so it needs self-hosted n8n.\n2. Create a **SocialMate API** credential: Server URL `http://127.0.0.1:3456` (or your SocialMate server's named tunnel) and an API key from the app's **API & Integrations** screen. Leave **Account** empty when the key is bound to one WhatsApp number.\n3. Send your form to the webhook's Production URL with the fields `name`, `phone`, `email`, `message`, `whatsapp_consent`.\n4. Add a Google Sheets credential to **Add lead to the sheet**, pick your spreadsheet and add a tab named `Leads`.\n5. Open **Settings**: business name and default country code.\n\n### Customization\nChange the welcome text, or the tags in **Save lead on the contact** (Pro; on Free the lead is still logged). Only message people who asked for it: keep the consent checkbox. SocialMate paces every send through its own limiter (Free: 10/min, 30/h, 200/day. Pro: 30/min, 100/h, 500/day) and warms a new number gently. It is linked-device automation, not the official WhatsApp API: pacing lowers the risk of a ban, it does not remove it.",
+        "height": 820,
+        "width": 560,
+        "color": 1
+      },
+      "id": "b195fbf8-0216-5f10-b6cc-04ab32132dae",
+      "name": "Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -860,
+        -360
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "website-lead",
+        "options": {}
+      },
+      "id": "5eda2ac4-090c-5821-8994-faf021511135",
+      "name": "Website form submission",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "c9b3d4fc-c393-54bb-a1a5-52d975e5a43a"
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "64e93c0d-225a-5d41-892a-456f565d464c",
+              "name": "business_name",
+              "value": "Your Business",
+              "type": "string"
+            },
+            {
+              "id": "488bdfe3-5420-52f3-a84d-4136ced49dbd",
+              "name": "default_country_code",
+              "value": "1",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "e8da155c-0fa7-52b6-ac4f-3c83816aa21e",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// WhatsApp needs the full international number. Customers type numbers many\n// ways, so turn \"0123 456 789\" into \"+<country code>123456789\".\nfunction toWhatsAppNumber(typed, countryCode) {\n  let n = String(typed ?? '').trim().replace(/[^\\d+]/g, '');\n  if (n.startsWith('00')) n = '+' + n.slice(2);\n  if (!n.startsWith('+')) {\n    const cc = String(countryCode).replace(/\\D/g, '');\n    const local = n.replace(/^0+/, '');\n    // Already starts with the country code and is long enough: keep it.\n    n = '+' + (local.startsWith(cc) && local.length > 10 ? local : cc + local);\n  }\n  return n.replace(/\\D/g, '').length >= 8 ? n : '';\n}\n\nconst settings = $('Settings').first().json;\nconst lead = $('Website form submission').first().json.body || {};\nconst consent = ['true', 'on', 'yes', '1'].includes(String(lead.whatsapp_consent ?? '').trim().toLowerCase());\n\nreturn [{ json: {\n  name: String(lead.name || '').trim(),\n  first_name: String(lead.name || '').trim().split(/\\s+/)[0] || 'there',\n  phone: toWhatsAppNumber(lead.phone, settings.default_country_code),\n  email: String(lead.email || '').trim(),\n  message: String(lead.message || '').trim(),\n  whatsapp_consent: consent,\n  business_name: settings.business_name,\n  received_at: new Date().toISOString(),\n} }];"
+      },
+      "id": "48c907d6-2850-5417-9e0b-ae3207f21c0c",
+      "name": "Clean up the lead",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "3954dfff-34d2-593b-a540-39320b858337",
+              "leftValue": "={{ $json.whatsapp_consent }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "52033e66-85f9-54f0-8abd-15e71236c2b4",
+              "leftValue": "={{ $json.phone }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "61157b2d-c135-5a5c-9f85-9eeabadda327",
+      "name": "Agreed to WhatsApp?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendText",
+        "accountId": "",
+        "chatId": "={{ $json.phone }}",
+        "text": "=Hi {{ $json.first_name }}, thanks for getting in touch with {{ $json.business_name }}! We got your message and someone will reply here shortly.\n\nIf it's easier, just tell us a good time to call.",
+        "sendOptions": {}
+      },
+      "id": "84cedfde-5b1c-57d7-94be-3ab769672615",
+      "name": "Send WhatsApp welcome",
+      "type": "n8n-nodes-socialmate.socialMate",
+      "typeVersion": 1,
+      "position": [
+        900,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "contact",
+        "operation": "update",
+        "accountId": "",
+        "contactId": "={{ $('Clean up the lead').item.json.phone }}",
+        "enrichment": {
+          "customName": "={{ $('Clean up the lead').item.json.name }}",
+          "email": "={{ $('Clean up the lead').item.json.email }}",
+          "notes": "=Website lead: {{ $('Clean up the lead').item.json.message }}",
+          "tags": "lead, website"
+        }
+      },
+      "id": "2afc5409-d481-5519-96fe-1e968592c9bb",
+      "name": "Save lead on the contact",
+      "type": "n8n-nodes-socialmate.socialMate",
+      "typeVersion": 1,
+      "position": [
+        1120,
+        -120
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "7175e823-00ee-56c3-86d9-4d4e8972ee79",
+              "name": "name",
+              "value": "={{ $('Clean up the lead').item.json.name }}",
+              "type": "string"
+            },
+            {
+              "id": "4d7911ee-22d5-5f67-b19e-f64203a6b23a",
+              "name": "phone",
+              "value": "={{ $('Clean up the lead').item.json.phone }}",
+              "type": "string"
+            },
+            {
+              "id": "3d4bf683-590d-5dea-985f-c355adc26834",
+              "name": "email",
+              "value": "={{ $('Clean up the lead').item.json.email }}",
+              "type": "string"
+            },
+            {
+              "id": "a7edbaaa-3bf8-52f2-94d5-86f36278127c",
+              "name": "message",
+              "value": "={{ $('Clean up the lead').item.json.message }}",
+              "type": "string"
+            },
+            {
+              "id": "462b76e3-8904-55dc-9c16-29a13e883148",
+              "name": "whatsapp_status",
+              "value": "welcome sent",
+              "type": "string"
+            },
+            {
+              "id": "6029db77-2fa8-56e2-b147-874a25fc5ab1",
+              "name": "received_at",
+              "value": "={{ $('Clean up the lead').item.json.received_at }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "9d24fa68-687a-576d-b73b-67530dfd0841",
+      "name": "Status: messaged",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1340,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "761872d7-debb-5cbd-a3e8-bf4e9e3f0963",
+              "name": "name",
+              "value": "={{ $json.name }}",
+              "type": "string"
+            },
+            {
+              "id": "abf992fd-094f-5348-8398-7591ca27ab39",
+              "name": "phone",
+              "value": "={{ $json.phone }}",
+              "type": "string"
+            },
+            {
+              "id": "86b5d57a-6b6b-57ad-a7fb-00c26f72a58d",
+              "name": "email",
+              "value": "={{ $json.email }}",
+              "type": "string"
+            },
+            {
+              "id": "8a077d21-079e-58b4-9947-113197d581b7",
+              "name": "message",
+              "value": "={{ $json.message }}",
+              "type": "string"
+            },
+            {
+              "id": "6511a692-a899-5e28-83a6-433451b53206",
+              "name": "whatsapp_status",
+              "value": "={{ $json.whatsapp_consent ? \"no valid phone\" : \"no WhatsApp consent\" }}",
+              "type": "string"
+            },
+            {
+              "id": "5cf1d502-7891-539a-b3a8-c333a9318296",
+              "name": "received_at",
+              "value": "={{ $json.received_at }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "db9abaa2-db12-5625-a1c4-bfcdf627a82a",
+      "name": "Status: not messaged",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1120,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "",
+          "mode": "list"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Leads",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "3713ccf1-4c02-5096-bfb8-4a0d64998c09",
+      "name": "Add lead to the sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1560,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Consent first\nOnly leads who ticked the WhatsApp box and gave a usable number get a message. Everyone else is still logged with the reason.",
+        "height": 220,
+        "width": 240,
+        "color": 7
+      },
+      "id": "b124ce7f-20fb-57fc-b310-2296257d314c",
+      "name": "Consent first",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        620,
+        -260
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Message, then remember\nThe welcome is one message from your number. Saving name, email and tags on the contact needs Pro; on Free that step fails quietly and the flow carries on.",
+        "height": 200,
+        "width": 420,
+        "color": 7
+      },
+      "id": "df18be05-8bbb-5394-bb54-0f2e159e7d24",
+      "name": "Message, then remember",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        880,
+        -380
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Your CRM sheet\nA tab named `Leads` whose column headers match the field names: `name`, `phone`, `email`, `message`, `whatsapp_status`, `received_at`.",
+        "height": 220,
+        "width": 260,
+        "color": 7
+      },
+      "id": "c68c02fc-7201-542b-9848-3f93c3e551e2",
+      "name": "Your CRM sheet",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1500,
+        -260
+      ]
+    }
+  ],
+  "connections": {
+    "Website form submission": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Clean up the lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clean up the lead": {
+      "main": [
+        [
+          {
+            "node": "Agreed to WhatsApp?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send WhatsApp welcome": {
+      "main": [
+        [
+          {
+            "node": "Save lead on the contact",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save lead on the contact": {
+      "main": [
+        [
+          {
+            "node": "Status: messaged",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Status: messaged": {
+      "main": [
+        [
+          {
+            "node": "Add lead to the sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Status: not messaged": {
+      "main": [
+        [
+          {
+            "node": "Add lead to the sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agreed to WhatsApp?": {
+      "main": [
+        [
+          {
+            "node": "Send WhatsApp welcome",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Status: not messaged",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "tags": []
+}

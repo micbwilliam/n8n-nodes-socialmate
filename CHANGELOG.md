@@ -1,5 +1,14 @@
 ## [Unreleased]
 
+## [2.10.1] — 2026-12-21
+
+### Added
+- **`templates/`**: five documented workflows prepared for the n8n Creator Hub (WooCommerce order
+  confirmation, Google Sheets appointment reminders, website lead welcome + Sheets log, Slack alert with
+  an after-hours reply, an AI agent with per-customer memory), each with a `.md` listing. The examples
+  test now checks them too, plus the Creator Hub rules (overview note, no credentials or pinned data).
+  Repository only: not part of the npm package.
+
 ### Changed
 - n8n verification scanner (`@n8n/scan-community-package`) fixes: node category `Marketing` →
   `Marketing & Content`; inputs/outputs use `NodeConnectionTypes.Main`; errors leaving an operation

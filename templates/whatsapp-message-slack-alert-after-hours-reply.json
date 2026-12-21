@@ -1,0 +1,336 @@
+{
+  "name": "Alert your team in Slack about new WhatsApp messages and reply after hours with SocialMate",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## WhatsApp messages to Slack, with an after-hours reply\n\n### How it works\n1. **SocialMate Trigger** fires for every WhatsApp message your number receives.\n2. Group chats are skipped; customer chats go on.\n3. Your team gets a Slack message with who wrote and what they said.\n4. Outside your opening hours the customer gets one polite away message per day, so they know you saw it.\n\n### Setup\n1. **Community node:** this template uses [`n8n-nodes-socialmate`](https://www.npmjs.com/package/n8n-nodes-socialmate) (tested with v2.10.0 on n8n 2.26.7). Install it under **Settings → Community Nodes** ([how](https://docs.n8n.io/integrations/community-nodes/installation/)). It is not a verified node yet, so it needs self-hosted n8n.\n2. Create a **SocialMate API** credential: Server URL `http://127.0.0.1:3456` (or your SocialMate server's named tunnel) and an API key from the app's **API & Integrations** screen. Leave **Account** empty when the key is bound to one WhatsApp number. The trigger registers its own webhook in SocialMate when you activate the workflow; n8n must be reachable from the SocialMate server.\n3. Add a Slack credential to **Alert the team in Slack** and pick the channel.\n4. Open **Settings**: time zone, opening hours, open days and the away message.\n\n### Customization\nChange the Slack text, or drop the after-hours branch. On SocialMate Free, webhooks deliver up to 100 message events per endpoint per day (Pro has no daily cap), and Free allows 2 webhook endpoints. SocialMate paces every send through its own limiter (Free: 10/min, 30/h, 200/day. Pro: 30/min, 100/h, 500/day) and warms a new number gently. It is linked-device automation, not the official WhatsApp API: pacing lowers the risk of a ban, it does not remove it.",
+        "height": 780,
+        "width": 560,
+        "color": 1
+      },
+      "id": "2c955adc-a998-5025-845a-f3f9e855bccc",
+      "name": "Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -860,
+        -360
+      ]
+    },
+    {
+      "parameters": {
+        "events": [
+          "message.received"
+        ],
+        "options": {}
+      },
+      "id": "cfd02a07-5ec8-5534-b333-01b3784989d1",
+      "name": "New WhatsApp message",
+      "type": "n8n-nodes-socialmate.socialMateTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "d55149fe-a094-546a-8ae4-5a84eaffce6f"
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c338df8c-c909-566c-b182-d1d3402e3787",
+              "name": "timezone",
+              "value": "America/New_York",
+              "type": "string"
+            },
+            {
+              "id": "f05757bd-a051-5f41-84f6-fac78b1fc9e2",
+              "name": "opening_hour",
+              "value": 9,
+              "type": "number"
+            },
+            {
+              "id": "1e6f3db7-0041-52cd-b069-26db229fd78c",
+              "name": "closing_hour",
+              "value": 18,
+              "type": "number"
+            },
+            {
+              "id": "fddc5671-34c0-57d9-a123-ad78cea7e4af",
+              "name": "open_days",
+              "value": "1,2,3,4,5",
+              "type": "string"
+            },
+            {
+              "id": "991830d3-05b1-54cf-b929-44702eb6bfc2",
+              "name": "away_message",
+              "value": "Thanks for your message! We're closed right now and will reply first thing when we open.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "f032f643-d2e0-5e78-9894-48d8d49ba036",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "2317d119-0a51-5112-b7c0-cf313eb5ec7d",
+              "leftValue": "={{ $('New WhatsApp message').item.json.data.chatId }}",
+              "rightValue": "@g.us",
+              "operator": {
+                "type": "string",
+                "operation": "notEndsWith"
+              }
+            },
+            {
+              "id": "0ce764e6-1307-5058-bb33-25b40502e542",
+              "leftValue": "={{ $('New WhatsApp message').item.json.data.fromMe }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "ef9fdf51-ec43-506c-9549-f820127f9d7d",
+      "name": "Customer chats only",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "",
+          "mode": "list"
+        },
+        "text": "=:speech_balloon: New WhatsApp message from *{{ $('New WhatsApp message').item.json.data.sender.displayName }}* ({{ $('New WhatsApp message').item.json.data.sender.phone || $('New WhatsApp message').item.json.data.chatId }})\n>{{ $('New WhatsApp message').item.json.data.body || '[' + $('New WhatsApp message').item.json.data.type + ']' }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "ed8673bd-0284-5150-81c2-30128597f7b4",
+      "name": "Alert the team in Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        700,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "6497e585-f4ab-5ef2-8176-9f58f5a1561d",
+              "leftValue": "={{ $('Settings').item.json.open_days.split(',').map(Number).includes($now.setZone($('Settings').item.json.timezone).weekday) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "262e3504-5a37-5384-9d94-6f55dde0f5df",
+              "leftValue": "={{ $now.setZone($('Settings').item.json.timezone).hour }}",
+              "rightValue": "={{ $('Settings').item.json.opening_hour }}",
+              "operator": {
+                "type": "number",
+                "operation": "lt"
+              }
+            },
+            {
+              "id": "3607d73a-1639-5bef-81a5-5deff8a174ae",
+              "leftValue": "={{ $now.setZone($('Settings').item.json.timezone).hour }}",
+              "rightValue": "={{ $('Settings').item.json.closing_hour }}",
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "id": "e6072362-8381-5a0b-8118-00ba6739b39e",
+      "name": "Outside opening hours?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        700,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "removeItemsSeenInPreviousExecutions",
+        "dedupeValue": "={{ $('New WhatsApp message').item.json.data.chatId + '|' + $now.setZone($('Settings').item.json.timezone).toISODate() }}",
+        "options": {}
+      },
+      "id": "192d2172-74c0-56f5-86fe-0875b968813f",
+      "name": "One away message per chat per day",
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [
+        940,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendText",
+        "accountId": "={{ $('New WhatsApp message').item.json.data.accountId }}",
+        "chatId": "={{ $('New WhatsApp message').item.json.data.chatId }}",
+        "text": "={{ $('Settings').item.json.away_message }}",
+        "sendOptions": {}
+      },
+      "id": "afaffed8-26de-5bbe-933e-2130cfee8c2a",
+      "name": "Send away message",
+      "type": "n8n-nodes-socialmate.socialMate",
+      "typeVersion": 1,
+      "position": [
+        1180,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Customers, not groups\nGroup chats (IDs ending in `@g.us`) are ignored so the team is only pinged for direct messages.",
+        "height": 200,
+        "width": 240,
+        "color": 7
+      },
+      "id": "6b449fa6-7c50-550d-a7c8-b0b296586551",
+      "name": "Customers, not groups",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        400,
+        -240
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Away message, once a day\nOutside opening hours each customer gets the away message once per day, however many messages they send.",
+        "height": 180,
+        "width": 380,
+        "color": 7
+      },
+      "id": "3da1207d-799b-5fba-a475-02a87f46bad2",
+      "name": "Away message",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        900,
+        280
+      ]
+    }
+  ],
+  "connections": {
+    "New WhatsApp message": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Customer chats only",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Customer chats only": {
+      "main": [
+        [
+          {
+            "node": "Alert the team in Slack",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Outside opening hours?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One away message per chat per day": {
+      "main": [
+        [
+          {
+            "node": "Send away message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Outside opening hours?": {
+      "main": [
+        [
+          {
+            "node": "One away message per chat per day",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "tags": []
+}

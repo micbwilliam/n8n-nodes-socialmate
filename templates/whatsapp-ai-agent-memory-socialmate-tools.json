@@ -1,0 +1,416 @@
+{
+  "name": "Answer WhatsApp messages with an AI agent that remembers each customer (SocialMate)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## WhatsApp AI agent with per-customer memory\n\n### How it works\n1. **SocialMate Trigger** fires for each incoming WhatsApp message; group chats and empty messages are skipped.\n2. A typing indicator shows while the agent thinks.\n3. The **AI Agent** answers from your business facts. It can read the full chat history stored in SocialMate and save what it learns (name, notes) on the contact.\n4. The answer goes back to the same chat, and the chat is marked read.\n\n### Setup\n1. **Community node:** this template uses [`n8n-nodes-socialmate`](https://www.npmjs.com/package/n8n-nodes-socialmate) (tested with v2.10.0 on n8n 2.26.7). Install it under **Settings → Community Nodes** ([how](https://docs.n8n.io/integrations/community-nodes/installation/)). It is not a verified node yet, so it needs self-hosted n8n. Also set `N8N_COMMUNITY_PACKAGES_ALLOW_TOOL_USAGE=true` so SocialMate nodes can be AI tools.\n2. Create a **SocialMate API** credential: Server URL `http://127.0.0.1:3456` (or your SocialMate server's named tunnel) and an API key from the app's **API & Integrations** screen. Leave **Account** empty when the key is bound to one WhatsApp number. The two memory tools need **SocialMate Pro**.\n3. Add your OpenAI credential (or swap in any chat model node).\n4. Open **Settings** and replace the business facts and hand-off line.\n\n### Customization\nEdit the system message in **WhatsApp assistant**. Prefer no n8n? SocialMate Pro also has a built-in Claude Agent per WhatsApp number (your choice of model) with hand-off and approvals. This template is for builders who want the logic in their own n8n. SocialMate paces every send through its own limiter (Free: 10/min, 30/h, 200/day. Pro: 30/min, 100/h, 500/day) and warms a new number gently. It is linked-device automation, not the official WhatsApp API: pacing lowers the risk of a ban, it does not remove it.",
+        "height": 820,
+        "width": 560,
+        "color": 1
+      },
+      "id": "5118ac77-4e90-54c2-b77f-580de40ae709",
+      "name": "Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -860,
+        -380
+      ]
+    },
+    {
+      "parameters": {
+        "events": [
+          "message.received"
+        ],
+        "options": {}
+      },
+      "id": "d3ce70db-73a6-5125-a408-a88a19ec29ab",
+      "name": "New WhatsApp message",
+      "type": "n8n-nodes-socialmate.socialMateTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "18295627-ec3f-5dd1-99d0-c006a8075aef"
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "9ba28bdb-5173-533f-b118-aed1187e300c",
+              "name": "business_name",
+              "value": "Your Business",
+              "type": "string"
+            },
+            {
+              "id": "820ccb15-173b-5a83-92ac-0b99d7f669ec",
+              "name": "business_facts",
+              "value": "Opening hours: Mon-Fri 9:00-18:00. Address: 1 Example Street. Services and prices: replace this text with your own.",
+              "type": "string"
+            },
+            {
+              "id": "4f683a8f-742a-560d-ab27-a86ac8c2e36b",
+              "name": "handoff_line",
+              "value": "A colleague will pick this up and reply here shortly.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "9562c8c5-0382-525a-8796-556825b16ba0",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "2da2dd70-1078-568f-b699-79d12eca8aa1",
+              "leftValue": "={{ $('New WhatsApp message').item.json.data.chatId }}",
+              "rightValue": "@g.us",
+              "operator": {
+                "type": "string",
+                "operation": "notEndsWith"
+              }
+            },
+            {
+              "id": "948f8746-256e-58a5-ac46-0bf3917dd93e",
+              "leftValue": "={{ $('New WhatsApp message').item.json.data.body }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "9fa1b4d4-52f0-55a7-9901-8ab442265adc",
+      "name": "Direct text messages only",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendTyping",
+        "accountId": "={{ $('New WhatsApp message').item.json.data.accountId }}",
+        "chatId": "={{ $('New WhatsApp message').item.json.data.chatId }}",
+        "presenceState": "composing"
+      },
+      "id": "c486d2da-aabb-59bb-9b91-f98cf83dca85",
+      "name": "Show typing",
+      "type": "n8n-nodes-socialmate.socialMate",
+      "typeVersion": 1,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $('New WhatsApp message').item.json.data.body }}",
+        "options": {
+          "systemMessage": "=You are the WhatsApp assistant for {{ $('Settings').item.json.business_name }}. You are chatting with a real customer on their phone.\n\nFacts you may use (never invent others):\n{{ $('Settings').item.json.business_facts }}\n\nHow to work:\n- If the customer refers to something earlier, call `Get_Conversation_History` before answering.\n- When the customer tells you their name or a detail worth keeping, call `Save_Customer_Details`.\n- Write like a person on WhatsApp: short, friendly, no markdown headings, at most one question per message.\n- If you cannot answer from the facts, or the customer asks for a person, say: {{ $('Settings').item.json.handoff_line }}\n- Never promise prices, dates or refunds that are not in the facts."
+        }
+      },
+      "id": "c0ab22bb-766c-55d5-a7e0-dccc1122b8d0",
+      "name": "WhatsApp assistant",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        900,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "gpt-4o-mini"
+        },
+        "options": {}
+      },
+      "id": "b293c7c6-7809-51d0-add2-ce88ce4d5d93",
+      "name": "OpenAI chat model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        760,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('New WhatsApp message').item.json.data.chatId }}",
+        "contextWindowLength": 10
+      },
+      "id": "1b7af9a1-c1d5-5eff-ad08-41192626d0bc",
+      "name": "Recent turns",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        900,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Returns this customer's WhatsApp conversation history as a transcript. Use it when the customer refers to something said earlier.",
+        "resource": "message",
+        "operation": "getAiContext",
+        "accountId": "={{ $('New WhatsApp message').item.json.data.accountId }}",
+        "chatId": "={{ $('New WhatsApp message').item.json.data.chatId }}",
+        "aiContextOptions": {
+          "format": "transcript",
+          "maxMessages": 40,
+          "maxTokens": 3000,
+          "order": "oldest"
+        }
+      },
+      "id": "726f2692-e10b-542f-973d-7c40e84e8c60",
+      "name": "Get Conversation History",
+      "type": "n8n-nodes-socialmate.socialMateTool",
+      "typeVersion": 1,
+      "position": [
+        1040,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Saves what you learned about this customer (their name and a short note) so you remember it next time.",
+        "resource": "contact",
+        "operation": "update",
+        "accountId": "={{ $('New WhatsApp message').item.json.data.accountId }}",
+        "contactId": "={{ $('New WhatsApp message').item.json.data.chatId }}",
+        "enrichment": {
+          "customName": "={{ $fromAI('customer_name', 'The name the customer gave, exactly as they wrote it. Empty if they did not say.', 'string') }}",
+          "notes": "={{ $fromAI('note', 'One short line worth remembering about this customer, e.g. what they want.', 'string') }}"
+        }
+      },
+      "id": "cc58cf59-1f09-5693-9de0-63147c50a662",
+      "name": "Save Customer Details",
+      "type": "n8n-nodes-socialmate.socialMateTool",
+      "typeVersion": 1,
+      "position": [
+        1180,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendText",
+        "accountId": "={{ $('New WhatsApp message').item.json.data.accountId }}",
+        "chatId": "={{ $('New WhatsApp message').item.json.data.chatId }}",
+        "text": "={{ $json.output }}",
+        "sendOptions": {}
+      },
+      "id": "2534063b-ff0b-5254-ac39-468ed4d3878e",
+      "name": "Reply on WhatsApp",
+      "type": "n8n-nodes-socialmate.socialMate",
+      "typeVersion": 1,
+      "position": [
+        1300,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "markRead",
+        "accountId": "={{ $('New WhatsApp message').item.json.data.accountId }}",
+        "chatId": "={{ $('New WhatsApp message').item.json.data.chatId }}",
+        "messageIds": "={{ $('New WhatsApp message').item.json.data.messageId }}"
+      },
+      "id": "b6aa93a2-df8b-5356-a416-090dd104473b",
+      "name": "Mark chat read",
+      "type": "n8n-nodes-socialmate.socialMate",
+      "typeVersion": 1,
+      "position": [
+        1520,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Tools the agent can use\nThe chat is fixed by the trigger: the model never chooses who to message. Both SocialMate tools need Pro; delete them on Free and the short-term memory still works.",
+        "height": 160,
+        "width": 560,
+        "color": 7
+      },
+      "id": "8e386ec3-34bd-5e4f-a5c0-f211b268fb56",
+      "name": "Tools the agent can use",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        740,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Reply like a person\nTyping first, one reply to the same chat, then read receipts. Every send goes through SocialMate's limiter.",
+        "height": 200,
+        "width": 260,
+        "color": 7
+      },
+      "id": "618c6e18-52e6-54c5-86ab-6e288aa67c11",
+      "name": "Reply like a person",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        600,
+        -240
+      ]
+    }
+  ],
+  "connections": {
+    "New WhatsApp message": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Direct text messages only",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Direct text messages only": {
+      "main": [
+        [
+          {
+            "node": "Show typing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Show typing": {
+      "main": [
+        [
+          {
+            "node": "WhatsApp assistant",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "WhatsApp assistant": {
+      "main": [
+        [
+          {
+            "node": "Reply on WhatsApp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply on WhatsApp": {
+      "main": [
+        [
+          {
+            "node": "Mark chat read",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI chat model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "WhatsApp assistant",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Recent turns": {
+      "ai_memory": [
+        [
+          {
+            "node": "WhatsApp assistant",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Conversation History": {
+      "ai_tool": [
+        [
+          {
+            "node": "WhatsApp assistant",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Customer Details": {
+      "ai_tool": [
+        [
+          {
+            "node": "WhatsApp assistant",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "tags": []
+}

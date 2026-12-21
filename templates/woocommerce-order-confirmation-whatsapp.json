@@ -1,0 +1,273 @@
+{
+  "name": "Send WooCommerce order confirmations on WhatsApp with SocialMate",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## WooCommerce order confirmation on WhatsApp\n\n### How it works\n1. **WooCommerce Trigger** fires whenever an order changes.\n2. Only orders that are paid (or waiting for a bank transfer) and have a billing phone go on.\n3. **Remove Duplicates** remembers each order ID, so a customer gets one confirmation even though WooCommerce sends many order updates.\n4. A Code step turns the typed phone into a full international number.\n5. **SocialMate** sends the confirmation from your own WhatsApp number.\n\n### Setup\n1. **Community node:** this template uses [`n8n-nodes-socialmate`](https://www.npmjs.com/package/n8n-nodes-socialmate) (tested with v2.10.0 on n8n 2.26.7). Install it under **Settings → Community Nodes** ([how](https://docs.n8n.io/integrations/community-nodes/installation/)). It is not a verified node yet, so it needs self-hosted n8n.\n2. Create a **SocialMate API** credential: Server URL `http://127.0.0.1:3456` (or your SocialMate server's named tunnel) and an API key from the app's **API & Integrations** screen. Leave **Account** empty when the key is bound to one WhatsApp number.\n3. Add a **WooCommerce API** credential to the trigger (it registers the webhook in your store for you).\n4. Open **Settings**: set your shop name, your default country code and which order statuses get a message.\n5. Activate the workflow and place a test order.\n\n### Customization\nEdit the text in **Send order confirmation**. Every message names the order number, which keeps each one unique. SocialMate paces every send through its own limiter (Free: 10/min, 30/h, 200/day. Pro: 30/min, 100/h, 500/day) and warms a new number gently. It is linked-device automation, not the official WhatsApp API: pacing lowers the risk of a ban, it does not remove it. Works on SocialMate Free.",
+        "height": 760,
+        "width": 560,
+        "color": 1
+      },
+      "id": "0e885f10-b9c5-5b63-857c-4feb0dbb5b5a",
+      "name": "Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -860,
+        -320
+      ]
+    },
+    {
+      "parameters": {
+        "event": "order.updated"
+      },
+      "id": "4e3cb083-f43a-5408-8693-696dc420fd20",
+      "name": "Order updated in WooCommerce",
+      "type": "n8n-nodes-base.wooCommerceTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "149d6022-2dc5-562f-955c-b327d0a8bd30"
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e16b43d9-0c18-56cf-a137-42c18ca8e876",
+              "name": "shop_name",
+              "value": "Your Shop",
+              "type": "string"
+            },
+            {
+              "id": "b42da182-b33c-588a-bfcb-d0f5d53f8b2a",
+              "name": "default_country_code",
+              "value": "1",
+              "type": "string"
+            },
+            {
+              "id": "159953a2-8808-50d9-ba9b-0a5872c0623c",
+              "name": "confirm_statuses",
+              "value": "processing,on-hold",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "834ee6dc-7e5d-596b-8558-e470472b48bf",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "066b6252-7211-5a29-808e-4b1ed85b06a4",
+              "leftValue": "={{ $json.confirm_statuses.split(',').includes($json.status) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "00e0dd8f-ec33-5617-8796-ab1a1d77fcd4",
+              "leftValue": "={{ $json.billing.phone }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "3e5c18e9-24db-51c3-9947-c44afdbd1699",
+      "name": "Paid orders with a phone",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "removeItemsSeenInPreviousExecutions",
+        "dedupeValue": "={{ $json.id }}",
+        "options": {}
+      },
+      "id": "0ce26d1c-81a2-51ad-a363-1b8be18b0977",
+      "name": "Confirm each order once",
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// WhatsApp needs the full international number. Customers type numbers many\n// ways, so turn \"0123 456 789\" into \"+<country code>123456789\".\nfunction toWhatsAppNumber(typed, countryCode) {\n  let n = String(typed ?? '').trim().replace(/[^\\d+]/g, '');\n  if (n.startsWith('00')) n = '+' + n.slice(2);\n  if (!n.startsWith('+')) {\n    const cc = String(countryCode).replace(/\\D/g, '');\n    const local = n.replace(/^0+/, '');\n    // Already starts with the country code and is long enough: keep it.\n    n = '+' + (local.startsWith(cc) && local.length > 10 ? local : cc + local);\n  }\n  return n.replace(/\\D/g, '').length >= 8 ? n : '';\n}\n\nconst out = [];\nfor (const item of $input.all()) {\n  const order = item.json;\n  const number = toWhatsAppNumber(order.billing.phone, order.default_country_code);\n  if (!number) continue; // not a usable phone number: skip rather than guess\n  out.push({ json: {\n    whatsapp_number: number,\n    first_name: order.billing.first_name || 'there',\n    order_number: order.number,\n    total: `${order.total} ${order.currency}`,\n    items: (order.line_items || []).map(li => `${li.quantity} × ${li.name}`).join('\\n'),\n    shop_name: order.shop_name,\n  } });\n}\nreturn out;"
+      },
+      "id": "ff5ab35d-5a35-5350-93cd-7c5f77a72759",
+      "name": "Build WhatsApp number",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendText",
+        "accountId": "",
+        "chatId": "={{ $json.whatsapp_number }}",
+        "text": "=Hi {{ $json.first_name }}, thank you for your order #{{ $json.order_number }} at {{ $json.shop_name }}!\n\n{{ $json.items }}\nTotal: {{ $json.total }}\n\nIf anything needs changing, just reply to this chat.",
+        "sendOptions": {}
+      },
+      "id": "79a4c365-b43e-5d93-bfe5-97f8a011478a",
+      "name": "Send order confirmation",
+      "type": "n8n-nodes-socialmate.socialMate",
+      "typeVersion": 1,
+      "position": [
+        1100,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Only paid orders, once\nWooCommerce creates most orders as *pending payment* and updates them several times. The filter waits for a status in **Settings**; Remove Duplicates stops a second message for the same order.",
+        "height": 200,
+        "width": 460,
+        "color": 7
+      },
+      "id": "a6dc4d32-7348-53e5-833b-621405654c7f",
+      "name": "Only paid orders, once",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        400,
+        -240
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Set your country code\nCustomers often type a local number. Set **default_country_code** in **Settings** (digits only, e.g. `44`), or WhatsApp cannot deliver the message.",
+        "height": 240,
+        "width": 260,
+        "color": 3
+      },
+      "id": "5d30a2f6-674d-5373-9ea2-02c7c59a063f",
+      "name": "Check the country code",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        820,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Send from your number\nOne message per order, from the WhatsApp number linked in SocialMate. Leave **Account** empty if your API key is bound to one number.",
+        "height": 200,
+        "width": 300,
+        "color": 7
+      },
+      "id": "887063f8-d206-5daa-a37a-b88eafc260e7",
+      "name": "Send from your number",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1060,
+        -240
+      ]
+    }
+  ],
+  "connections": {
+    "Order updated in WooCommerce": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Paid orders with a phone",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Paid orders with a phone": {
+      "main": [
+        [
+          {
+            "node": "Confirm each order once",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confirm each order once": {
+      "main": [
+        [
+          {
+            "node": "Build WhatsApp number",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build WhatsApp number": {
+      "main": [
+        [
+          {
+            "node": "Send order confirmation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "tags": []
+}

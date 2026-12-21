@@ -17,6 +17,8 @@ Automate WhatsApp from n8n: send and schedule personalized messages, queue and b
 
 - **Docs:** https://socialmate.app/docs/n8n
 - **Changelog:** [CHANGELOG.md](CHANGELOG.md)
+- **Ready-made workflows:** [`templates/`](templates/) — documented, import-ready templates (order confirmations, appointment reminders, lead follow-up, team alerts, an AI agent with memory).
+- **Building for clients?** See [socialmate.app/build-on-socialmate](https://socialmate.app/build-on-socialmate/).
 
 ## Installation
 
@@ -364,6 +366,24 @@ Importable workflows live in [`examples/`](examples/):
 - [`order-confirmation-webhook.json`](examples/order-confirmation-webhook.json) — your store's order webhook → Send Text order confirmation.
 - [`new-lead-alert.json`](examples/new-lead-alert.json) — Trigger → forward a short summary of each inbound message to your team group.
 - [`vision-memory-loop.json`](examples/vision-memory-loop.json) — **Agent Memory (Pro):** `media.discovered` → skip already-described items → Download File → *your* vision/transcription model → Set Media Context. Each photo/voice note is described **once** and then comes back as `[image: …]` inside Get AI Context — no re-analysis, fewer tokens.
+
+## Templates
+
+[`templates/`](templates/) holds complete, documented workflows prepared for the
+[n8n Creator Hub](https://docs.n8n.io/contribute/create-templates/): setup notes on the canvas, a **Settings** node for
+everything you change, no credentials or pinned data, and a `.md` listing next to each file. Where `examples/` shows one
+operation, a template is a whole job:
+
+- [`woocommerce-order-confirmation-whatsapp.json`](templates/woocommerce-order-confirmation-whatsapp.json) — paid WooCommerce order → one WhatsApp confirmation per order (Free).
+- [`appointment-reminders-google-sheets-whatsapp.json`](templates/appointment-reminders-google-sheets-whatsapp.json) — a Google Sheet of bookings → a queued reminder 24 h before each one (Pro).
+- [`website-lead-whatsapp-welcome-google-sheets.json`](templates/website-lead-whatsapp-welcome-google-sheets.json) — website form → WhatsApp welcome for leads who opted in → Google Sheets log (Free; contact tags need Pro).
+- [`whatsapp-message-slack-alert-after-hours-reply.json`](templates/whatsapp-message-slack-alert-after-hours-reply.json) — incoming WhatsApp → Slack alert, plus one away message per chat per day outside opening hours (Free).
+- [`whatsapp-ai-agent-memory-socialmate-tools.json`](templates/whatsapp-ai-agent-memory-socialmate-tools.json) — an n8n AI Agent that answers WhatsApp with per-customer memory via SocialMate tools (memory tools need Pro).
+
+Import one with **Workflows → Import from File**. They need self-hosted n8n with this community node installed.
+
+**Building for clients?** See how agencies and freelancers use SocialMate for client work at
+[socialmate.app/build-on-socialmate](https://socialmate.app/build-on-socialmate/).
 
 ## Development
 
