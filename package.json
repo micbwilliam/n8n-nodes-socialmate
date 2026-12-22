@@ -1,17 +1,20 @@
 {
   "name": "n8n-nodes-socialmate",
   "version": "2.10.1",
-  "description": "n8n community node for SocialMate — automate WhatsApp messaging through your self-hosted SocialMate desktop server (send, schedule and queue personalized messages, manage chats, contacts, groups, media, and react to incoming messages).",
+  "description": "n8n node for SocialMate, the self-hosted WhatsApp API & automation server: send, schedule and receive WhatsApp on your own number, no Business API. Unofficial.",
   "keywords": [
     "n8n-community-node-package",
     "n8n",
     "n8n-node",
     "socialmate",
     "whatsapp",
+    "whatsapp-api",
     "whatsapp-automation",
+    "self-hosted",
+    "baileys",
+    "ai-agent",
     "automation",
-    "messaging",
-    "self-hosted"
+    "messaging"
   ],
   "license": "MIT",
   "homepage": "https://socialmate.app",

@@ -11,11 +11,17 @@
   <img src="https://img.shields.io/node/v/n8n-nodes-socialmate.svg" alt="node version" />
 </p>
 
-Official [n8n](https://n8n.io) community node for **[SocialMate](https://socialmate.app)** — the self-hosted WhatsApp automation server. Run it as a desktop app (Windows/macOS/Linux) or headless on your own VPS with Docker; this node talks to either the same way. On the desktop it sends from your own residential IP (same network as your phone); on a VPS (a datacenter IP) you can route an account through your own residential/mobile proxy — set it in the app/`/admin` or via `PUT /v1/accounts/:id/proxy` (Pro).
+**SocialMate — self-hosted WhatsApp API & automation server.** This is its [n8n](https://n8n.io) community node (MIT): WhatsApp in n8n on your own number, without the WhatsApp Business API.
+
+> **Unofficial.** SocialMate connects your existing number as a WhatsApp linked device (built on Baileys). It is not affiliated with WhatsApp or Meta. Its pacing and warm-up lower the risk of a restriction; no tool is ban-proof. Use a secondary number and message people who expect to hear from you.
+
+The n8n node for **[SocialMate](https://socialmate.app)**, the self-hosted WhatsApp API & automation server. Run it as a desktop app (Windows/macOS/Linux) or headless on your own VPS with Docker; this node talks to either the same way. On the desktop it sends from your own residential IP (same network as your phone); on a VPS (a datacenter IP) you can route an account through your own residential/mobile proxy — set it in the app/`/admin` or via `PUT /v1/accounts/:id/proxy` (Pro).
 
 Automate WhatsApp from n8n: send and schedule personalized messages, queue and batch-import to opted-in contacts (an opt-in Pro feature), manage chats, contacts, groups and media, and react to incoming messages and lifecycle events — all through your own SocialMate server.
 
 - **Docs:** https://socialmate.app/docs/n8n
+- **The app:** https://socialmate.app
+- **MCP server:** [`socialmate-mcp`](https://www.npmjs.com/package/socialmate-mcp) ([GitHub](https://github.com/micbwilliam/socialmate-mcp), [Glama](https://glama.ai/mcp/servers/micbwilliam/socialmate-mcp)) — the same WhatsApp operations for Claude, Cursor and any MCP client
 - **Changelog:** [CHANGELOG.md](CHANGELOG.md)
 - **Ready-made workflows:** [`templates/`](templates/) — documented, import-ready templates (order confirmations, appointment reminders, lead follow-up, team alerts, an AI agent with memory).
 - **Building for clients?** See [socialmate.app/build-on-socialmate](https://socialmate.app/build-on-socialmate/).
