@@ -1,5 +1,10 @@
 ## [Unreleased]
 
+## [2.10.2] — 2026-12-22
+
+### Changed
+- README and npm description: one clear description of SocialMate (self-hosted WhatsApp API & automation server), the unofficial linked-device notice, and links to the app and the MCP server. No code change.
+
 ## [2.10.1] — 2026-12-21
 
 ### Added
