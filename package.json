@@ -1,6 +1,6 @@
 {
   "name": "n8n-nodes-socialmate",
-  "version": "2.10.1",
+  "version": "2.10.2",
   "description": "n8n node for SocialMate, the self-hosted WhatsApp API & automation server: send, schedule and receive WhatsApp on your own number, no Business API. Unofficial.",
   "keywords": [
     "n8n-community-node-package",
