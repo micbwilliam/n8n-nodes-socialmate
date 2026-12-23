@@ -1,9 +1,62 @@
 import type {
 	IAuthenticateGeneric,
+	IAuthenticateRuleResponseCode,
+	IAuthenticateRuleResponseSuccessBody,
+	ICredentialTestRequest,
 	ICredentialType,
 	INodeProperties,
 	Icon,
 } from 'n8n-workflow';
+
+const API_ROOT_HINT =
+	"Use the API address: http://127.0.0.1:3456 on the same machine (n8n in Docker Desktop: http://host.docker.internal:3456), the server's public address (e.g. https://socialmate.example.com), or your named-tunnel hostname (Pro)";
+
+/**
+ * Rules for the credential "Test" button.
+ *
+ * n8n FAILS the test when `get(body, key) === value` (responseSuccessBody) or
+ * when the error status equals `value` (responseCode). `value: undefined` on
+ * `data.app` therefore rejects every 2xx answer without the SocialMate
+ * handshake field — an HTML page (the /admin console, n8n's own UI, a captive
+ * portal), a string, or another API. Only `/v1/capabilities` of a real
+ * SocialMate server (v1.1 `{ data }` envelope) answers `data.app`.
+ */
+const responseCodeRules: IAuthenticateRuleResponseCode[] = [
+	{
+		type: 'responseCode',
+		properties: {
+			value: 401,
+			message:
+				'Authorization failed — SocialMate rejected the API key. Generate a key in SocialMate → API & Integrations.',
+		},
+	},
+	{
+		type: 'responseCode',
+		properties: {
+			value: 403,
+			message:
+				'SocialMate refused this API key (403). Check the key in SocialMate → API & Integrations, or that no proxy / Cloudflare Access blocks n8n.',
+		},
+	},
+	{
+		type: 'responseCode',
+		properties: {
+			value: 404,
+			message: `Not found (404) — the Server URL is not the API root. Remove /v1 or /admin from the end (the node adds /v1 to every call). ${API_ROOT_HINT}.`,
+		},
+	},
+];
+
+const bodyRules: IAuthenticateRuleResponseSuccessBody[] = [
+	{
+		type: 'responseSuccessBody',
+		properties: {
+			key: 'data.app',
+			value: undefined,
+			message: `This URL answered, but it is not a SocialMate server (no SocialMate handshake). ${API_ROOT_HINT} — not the /admin console or n8n's own address.`,
+		},
+	},
+];
 
 /**
  * SocialMate API credential.
@@ -22,9 +75,9 @@ export class SocialMateApi implements ICredentialType {
 
 	displayName = 'SocialMate API';
 
-	// Shown in the credentials list. The SVG ships next to this file in dist
-	// (see gulpfile `build:icons`). Without it n8n renders a generic "?" tile.
-	icon: Icon = 'file:socialmate.svg';
+	// Shown in the credentials list. Both SVGs ship next to this file in dist
+	// (see gulpfile `build:icons`). Without them n8n renders a generic "?" tile.
+	icon: Icon = { light: 'file:socialmate.svg', dark: 'file:socialmate.dark.svg' };
 
 	documentationUrl = 'https://socialmate.app/docs';
 
@@ -60,8 +113,24 @@ export class SocialMateApi implements ICredentialType {
 		},
 	};
 
-	// No declarative `test`: it passed for any server answering 2xx (the /admin
-	// console and n8n itself answer every path with a 200 HTML page). The nodes
-	// declare `testedBy: 'socialMateApiTest'`, which requires the SocialMate
-	// handshake — see nodes/SocialMate/methods/credentialTest.ts.
+	// GET /v1/capabilities — the SocialMate integration handshake (`read` scope,
+	// any tier). The base URL is normalised like `normalizeBaseUrl()`: trimmed,
+	// https:// assumed when no scheme is given, trailing slashes dropped. The
+	// rules make the test pass ONLY for a real SocialMate server with a valid key
+	// (see `bodyRules`). Address hints that need code (Docker loopback, https on a
+	// plain-HTTP port, quick tunnels, a WAF/proxy page) are given at run time by
+	// GenericFunctions; a key without admin scope surfaces when the Trigger
+	// registers its webhook.
+	test: ICredentialTestRequest = {
+		request: {
+			baseURL:
+				'={{ (/^https?:\\/\\//i.test(String($credentials.baseUrl).trim()) ? "" : "https://") + String($credentials.baseUrl).trim().replace(/\\/+$/, "") }}',
+			url: '/v1/capabilities',
+			method: 'GET',
+			headers: { Accept: 'application/json' },
+		},
+		// n8n types `rules` as one rule kind per array; the tester reads both kinds
+		// from a single array (responseCode on the error path, responseSuccessBody on 2xx).
+		rules: [...responseCodeRules, ...bodyRules] as unknown as IAuthenticateRuleResponseCode[],
+	};
 }

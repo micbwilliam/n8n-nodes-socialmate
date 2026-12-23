@@ -1,5 +1,25 @@
 ## [Unreleased]
 
+## [2.10.3] — 2026-12-23
+
+### Changed
+- **Credential test is now declarative** (n8n Creator Portal review: the scanner rule
+  `no-deprecated-workflow-functions` flagged `this.helpers.request`, and n8n's credential-test
+  context still offers no `httpRequest` — checked in n8n-workflow 3.7.3 / 3.8.1-beta and n8n-core
+  3.7.4). The credential calls `GET /v1/capabilities` with the API key, and rules make it pass only
+  for a real SocialMate server: a 2xx reply without the handshake field `data.app` (the /admin
+  console, n8n's own page, any other web server) fails with "not a SocialMate server"; 401, 403
+  and 404 (a `/v1` or `/admin` suffix) get their own messages. The Server URL is still trimmed,
+  given `https://` when it has no scheme, and stripped of trailing slashes. `testedBy` and
+  `methods/credentialTest.ts` are removed.
+  - Now only at run time, not in the Test button: the Docker / loopback hint on a refused
+    connection, the "use http://" hint for an https URL on a plain-HTTP port, the quick-tunnel
+    refusal, and the proxy/WAF-page detection (the node still explains all of these on the first
+    execution). A key without admin scope is reported when the Trigger registers its webhook,
+    not at save time. A pre-v1.1 server (no `{ data }` envelope) fails the test.
+- **Themed icons**: the node, the Trigger and the credential use `{ light, dark }` icons
+  (`socialmate.svg` + a lighter `socialmate.dark.svg` for n8n's dark theme).
+
 ## [2.10.2] — 2026-12-22
 
 ### Changed

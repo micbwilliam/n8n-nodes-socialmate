@@ -17,7 +17,6 @@ import {
 	asNodeError,
 } from './GenericFunctions';
 import { getAccounts, getAgents, getChats, getGroups } from './methods/loadOptions';
-import { socialMateApiTest } from './methods/credentialTest';
 import { accountIdProperty } from './descriptions/common';
 import { agentOperations, agentFields } from './descriptions/agent';
 import { messageOperations, messageFields } from './descriptions/message';
@@ -63,7 +62,7 @@ export class SocialMate implements INodeType {
 	description: INodeTypeDescription = {
 		displayName: 'SocialMate',
 		name: 'socialMate',
-		icon: 'file:socialmate.svg',
+		icon: { light: 'file:socialmate.svg', dark: 'file:socialmate.dark.svg' },
 		group: ['output'],
 		version: 1,
 		subtitle: '={{$parameter["operation"] + ": " + $parameter["resource"]}}',
@@ -78,7 +77,7 @@ export class SocialMate implements INodeType {
 		defaults: { name: 'SocialMate' },
 		inputs: [NodeConnectionTypes.Main],
 		outputs: [NodeConnectionTypes.Main],
-		credentials: [{ name: 'socialMateApi', required: true, testedBy: 'socialMateApiTest' }],
+		credentials: [{ name: 'socialMateApi', required: true }],
 		properties: [
 			{
 				displayName: 'Resource',
@@ -134,7 +133,6 @@ export class SocialMate implements INodeType {
 
 	methods = {
 		loadOptions: { getAccounts, getAgents, getChats, getGroups },
-		credentialTest: { socialMateApiTest },
 	};
 
 	async execute(this: IExecuteFunctions): Promise<INodeExecutionData[][]> {

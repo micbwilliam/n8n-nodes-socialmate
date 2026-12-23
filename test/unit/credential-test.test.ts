@@ -1,39 +1,48 @@
 import { describe, it, expect } from 'vitest';
-import type { IDataObject } from 'n8n-workflow';
-import { testSocialMateConnection } from '../../nodes/SocialMate/methods/credentialTest';
+import type {
+	IAuthenticateRuleResponseCode,
+	IAuthenticateRuleResponseSuccessBody,
+	ICredentialTestRequest,
+} from 'n8n-workflow';
 import { SocialMate } from '../../nodes/SocialMate/SocialMate.node';
 import { SocialMateTrigger } from '../../nodes/SocialMateTrigger/SocialMateTrigger.node';
 import { SocialMateApi } from '../../credentials/SocialMateApi.credentials';
-import { API_ERRORS } from '../fixtures/api-error-envelopes';
 
-/** A legacy `helpers.request` stand-in answering with `{ statusCode, body }` (simple:false). */
-function answering(statusCode: number, body: unknown): { calls: IDataObject[]; request: (o: IDataObject) => Promise<unknown> } {
-	const calls: IDataObject[] = [];
-	return {
-		calls,
-		request: async (o) => {
-			calls.push(o);
-			return { statusCode, body };
-		},
-	};
+type Rule = IAuthenticateRuleResponseCode | IAuthenticateRuleResponseSuccessBody;
+
+const cred = new SocialMateApi();
+const test = cred.test as ICredentialTestRequest;
+const rules = (test.rules ?? []) as Rule[];
+
+function get(obj: unknown, path: string): unknown {
+	return path.split('.').reduce<unknown>((o, k) => (o != null && typeof o === 'object' ? (o as Record<string, unknown>)[k] : undefined), obj);
 }
 
-type Answer = { status: number; body: unknown } | Error;
+/**
+ * Mirrors n8n's CredentialsTester (packages/cli credentials-tester.service):
+ * a non-2xx fails with the first matching responseCode rule (else a generic
+ * status message); a 2xx fails with the first responseSuccessBody rule whose
+ * `get(body, key) === value`; otherwise OK.
+ */
+function verdict(status: number, body: unknown): { status: 'OK' | 'Error'; message: string } {
+	if (status < 200 || status > 299) {
+		const hit = rules.find((r): r is IAuthenticateRuleResponseCode => r.type === 'responseCode' && r.properties.value === status);
+		return { status: 'Error', message: hit?.properties.message ?? `Received HTTP status code: ${status}` };
+	}
+	for (const r of rules) {
+		if (r.type === 'responseSuccessBody' && get(body, r.properties.key) === r.properties.value) {
+			return { status: 'Error', message: r.properties.message };
+		}
+	}
+	return { status: 'OK', message: 'Connection successful!' };
+}
 
-/** Answers per path: `/v1/capabilities` and the `/v1/webhooks` admin-scope probe. */
-function routed(answers: { capabilities?: Answer; webhooks?: Answer }): { calls: IDataObject[]; request: (o: IDataObject) => Promise<unknown> } {
-	const calls: IDataObject[] = [];
-	return {
-		calls,
-		request: async (o) => {
-			calls.push(o);
-			const a = String(o.uri).endsWith('/v1/webhooks')
-				? (answers.webhooks ?? { status: 200, body: { data: [] } })
-				: (answers.capabilities ?? { status: 200, body: CAPABILITIES });
-			if (a instanceof Error) throw a;
-			return { statusCode: a.status, body: a.body };
-		},
-	};
+/** Evaluates the baseURL expression body as plain JS (n8n's evaluator runs the same JS). */
+function baseUrlFor(raw: string): string {
+	const expr = String(test.request.baseURL);
+	expect(expr.startsWith('={{') && expr.endsWith('}}')).toBe(true);
+	const body = expr.slice(3, -2);
+	return new Function('$credentials', `return (${body});`)({ baseUrl: raw }) as string;
 }
 
 const CAPABILITIES = {
@@ -42,179 +51,80 @@ const CAPABILITIES = {
 		version: '3.0.0',
 		tier: 'free',
 		features: { localMessageCache: false },
-		tools: [
-			{ name: 'send_text', available: true },
-			{ name: 'create_webhook', available: true, requiresAdminKey: true },
-		],
+		tools: [{ name: 'send_text', available: true }],
 	},
 };
 
-describe('credential Test — requires a real SocialMate handshake', () => {
-	it('passes for the SocialMate capabilities envelope and reports the tier', async () => {
-		const { calls, request } = answering(200, CAPABILITIES);
-		const res = await testSocialMateConnection('http://127.0.0.1:3456/', 'sm_key', request);
-		expect(res.status).toBe('OK');
-		expect(res.message).toContain('free tier');
-		expect(calls[0].uri).toBe('http://127.0.0.1:3456/v1/capabilities');
-		expect((calls[0].headers as IDataObject)['x-api-key']).toBe('sm_key');
+describe('credential Test — declarative, requires a real SocialMate handshake', () => {
+	it('calls GET /v1/capabilities, authenticated by the credential (x-api-key)', () => {
+		expect(test.request.url).toBe('/v1/capabilities');
+		expect(test.request.method ?? 'GET').toBe('GET');
+		expect(cred.authenticate.properties.headers?.['x-api-key']).toBe('={{$credentials.apiKey}}');
 	});
 
-	it('fails for a 200 HTML page (n8n itself, or any web server)', async () => {
-		const res = await testSocialMateConnection('http://127.0.0.1:5678', 'k', answering(200, '<!DOCTYPE html><html></html>').request);
-		expect(res.status).toBe('Error');
-		expect(res.message).toMatch(/not a SocialMate server/);
+	it('normalises the Server URL like normalizeBaseUrl (trim, https:// assumed, trailing slashes dropped)', () => {
+		expect(baseUrlFor('http://127.0.0.1:3456')).toBe('http://127.0.0.1:3456');
+		expect(baseUrlFor('  http://127.0.0.1:3456//  ')).toBe('http://127.0.0.1:3456');
+		expect(baseUrlFor('HTTPS://api.example.com/')).toBe('HTTPS://api.example.com');
+		expect(baseUrlFor('api.example.com')).toBe('https://api.example.com');
 	});
 
-	it('names the /admin console mistake without calling it', async () => {
-		const { calls, request } = answering(200, '<html></html>');
-		const res = await testSocialMateConnection('http://10.0.0.5:3456/admin/', 'k', request);
-		expect(res.status).toBe('Error');
-		expect(res.message).toMatch(/admin console/);
-		expect(res.message).toContain('http://10.0.0.5:3456');
-		expect(calls).toHaveLength(0);
+	it('the body rule is a real `value: undefined` on data.app (not a missing key)', () => {
+		const body = rules.find((r): r is IAuthenticateRuleResponseSuccessBody => r.type === 'responseSuccessBody');
+		expect(body?.properties.key).toBe('data.app');
+		expect(body && 'value' in body.properties).toBe(true);
+		expect(body?.properties.value).toBeUndefined();
 	});
 
-	it('reports a rejected key as an authorization failure', async () => {
-		const res = await testSocialMateConnection('http://127.0.0.1:3456', 'bad', answering(401, API_ERRORS.unauthorized.body).request);
-		expect(res.status).toBe('Error');
-		expect(res.message).toMatch(/Authorization failed.*Invalid API key/);
+	it('passes for the SocialMate capabilities envelope', () => {
+		expect(verdict(200, CAPABILITIES).status).toBe('OK');
 	});
 
-	it('warns when the key cannot register the Trigger webhook (no admin scope)', async () => {
-		const res = await testSocialMateConnection('http://127.0.0.1:3456', 'k', routed({ webhooks: API_ERRORS.insufficientScope }).request);
-		expect(res.status).toBe('OK');
-		expect(res.message).toMatch(/no admin scope/);
+	it.each([
+		['an HTML page (n8n itself, the /admin console, any web server)', '<!DOCTYPE html><html></html>'],
+		['an HTML page the routing node wrapped as { data }', { data: '<!DOCTYPE html>' }],
+		['another JSON API', { data: { status: 'ok' } }],
+		['an empty body', ''],
+		['a pre-v1.1 flat (un-enveloped) answer', { app: 'SocialMate' }],
+	])('fails for %s', (_label, body) => {
+		const v = verdict(200, body);
+		expect(v.status).toBe('Error');
+		expect(v.message).toMatch(/not a SocialMate server/);
+		expect(v.message).toMatch(/\/admin/);
 	});
 
-	it('warns on Free too, where every admin tool is also tier-gated in capabilities', async () => {
-		// The walkthrough case: a read+send key on Free. Every requiresAdminKey tool
-		// is feature-gated, so capabilities alone cannot tell scope from tier.
-		const caps = {
-			data: {
-				...CAPABILITIES.data,
-				features: { localMessageCache: false, scheduledMessages: false, apiWriteEnabled: false },
-				tools: [
-					{ name: 'send_text', available: true },
-					{ name: 'schedule_message', available: false, feature: 'scheduledMessages', requiresAdminKey: true },
-				],
-			},
-		};
-		const { calls, request } = routed({ capabilities: { status: 200, body: caps }, webhooks: API_ERRORS.insufficientScope });
-		const res = await testSocialMateConnection('http://127.0.0.1:3791', 'k', request);
-		expect(res.status).toBe('OK');
-		expect(res.message).toMatch(/no admin scope/);
-		expect(calls.map((c) => c.uri)).toEqual(['http://127.0.0.1:3791/v1/capabilities', 'http://127.0.0.1:3791/v1/webhooks']);
-		expect(calls[1].method).toBe('GET');
+	it('maps a rejected key (401) to an authorization message', () => {
+		const v = verdict(401, {});
+		expect(v.status).toBe('Error');
+		expect(v.message).toMatch(/Authorization failed/);
+		expect(v.message).toMatch(/API & Integrations/);
 	});
 
-	it('also reads the flat legacy 403 shape', async () => {
-		const flat = { status: 403, body: { error: 'insufficient_scope', message: "Key requires 'admin' scope", required: 'admin' } };
-		const res = await testSocialMateConnection('http://127.0.0.1:3456', 'k', routed({ webhooks: flat }).request);
-		expect(res.message).toMatch(/no admin scope/);
+	it('maps 403 and 404 (a /v1 or /admin suffix) to specific messages', () => {
+		expect(verdict(403, {}).message).toMatch(/refused this API key/);
+		const nf = verdict(404, {});
+		expect(nf.message).toMatch(/Remove \/v1 or \/admin/);
+		expect(nf.message).toMatch(/host\.docker\.internal/);
 	});
 
-	it('stays silent for an admin key, and when the probe cannot tell', async () => {
-		for (const webhooks of [
-			{ status: 200, body: { data: [] } },
-			{ status: 404, body: { error: { code: 'not_found', message: 'Route GET:/v1/webhooks not found' } } },
-			{ status: 403, body: { error: { code: 'account_scope_mismatch', message: 'nope' } } },
-			new Error('socket hang up'),
-		]) {
-			const res = await testSocialMateConnection('http://127.0.0.1:3456', 'k', routed({ webhooks }).request);
-			expect(res.status).toBe('OK');
-			expect(res.message).not.toMatch(/admin scope/);
-		}
-	});
-
-	it('names a trailing /v1 without calling the server', async () => {
-		const { calls, request } = answering(200, CAPABILITIES);
-		const res = await testSocialMateConnection('http://localhost:3791/v1/', 'k', request);
-		expect(res.status).toBe('Error');
-		expect(res.message).toMatch(/Remove \/v1/);
-		expect(res.message).toContain('http://localhost:3791.');
-		expect(calls).toHaveLength(0);
-	});
-
-	it('suggests http:// when https:// was assumed and the server speaks plain HTTP', async () => {
-		const tlsError = Object.assign(
-			new Error('00AD95DC1E710000:error:0A0000C6:SSL routines:tls_get_more_records:packet length too long'),
-			{ code: 'EPROTO' },
-		);
-		const res = await testSocialMateConnection('127.0.0.1:3791', 'k', async () => {
-			throw tlsError;
-		});
-		expect(res.status).toBe('Error');
-		expect(res.message).toMatch(/https:\/\/ was assumed/);
-		expect(res.message).toContain('Use http://127.0.0.1:3791.');
-		expect(res.message).not.toMatch(/SSL routines/);
-
-		const explicit = await testSocialMateConnection('https://127.0.0.1:3791', 'k', async () => {
-			throw new Error('write EPROTO ...:wrong version number');
-		});
-		expect(explicit.message).toMatch(/^This address answers plain HTTP/);
-		expect(explicit.message).toContain('Use http://127.0.0.1:3791.');
-
-		// A TLS handshake alert on a real HTTPS host is EPROTO too — not a plain-HTTP server.
-		const alert = Object.assign(
-			new Error('write EPROTO 00AD95DC1E710000:error:0A000410:SSL routines:ssl3_read_bytes:sslv3 alert handshake failure'),
-			{ code: 'EPROTO' },
-		);
-		const handshake = await testSocialMateConnection('https://sm.example.com', 'k', async () => {
-			throw alert;
-		});
-		expect(handshake.message).not.toMatch(/plain HTTP/);
-		expect(handshake.message).toMatch(/^Cannot reach SocialMate at https:\/\/sm\.example\.com: /);
-	});
-
-	it('refuses a quick-tunnel URL without calling it, even one that answers right now', async () => {
-		const { calls, request } = answering(200, CAPABILITIES);
-		const res = await testSocialMateConnection('https://some-words.trycloudflare.com', 'k', request);
-		expect(res.status).toBe('Error');
-		expect(res.message).toMatch(/^Quick-tunnel URLs \(\*\.trycloudflare\.com\) change every time SocialMate starts — use a named tunnel \(Pro\) or a local URL\./);
-		expect(calls).toHaveLength(0);
-	});
-
-	it('a refused 127.0.0.1 / localhost URL names the Docker case', async () => {
-		for (const url of ['http://127.0.0.1:3456', 'http://localhost:3456']) {
-			const res = await testSocialMateConnection(url, 'k', async () => {
-				throw Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' });
-			});
-			expect(res.message).toMatch(/host\.docker\.internal:3456/);
-			expect(res.message).toMatch(/--network host/);
-		}
-		const remote = await testSocialMateConnection('http://10.0.0.5:3456', 'k', async () => {
-			throw Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' });
-		});
-		expect(remote.message).not.toMatch(/docker/i);
-	});
-
-	it('a non-JSON 401 / 403 / 502 / 530 page says SocialMate is not reachable instead of a bare status', async () => {
-		for (const status of [401, 403, 502, 530]) {
-			const res = await testSocialMateConnection('https://sm.example.com', 'k', answering(status, '<html>Bad gateway</html>').request);
-			expect(res.status).toBe('Error');
-			expect(res.message).toMatch(new RegExp(`^SocialMate isn't reachable at https://sm\\.example\\.com \\(HTTP ${status}\\)`));
-			// A Cloudflare Access 401 / WAF 403 page is not a rejected key.
-			expect(res.message).not.toMatch(/Authorization failed|refused this API key/);
-		}
-	});
-
-	it('maps a refused connection', async () => {
-		const res = await testSocialMateConnection('http://127.0.0.1:1', 'k', async () => {
-			throw Object.assign(new Error('connect ECONNREFUSED 127.0.0.1:1'), { code: 'ECONNREFUSED' });
-		});
-		expect(res.status).toBe('Error');
-		expect(res.message).toMatch(/refused the connection/);
-	});
-
-	it('is wired: both nodes declare testedBy, expose the method, and the credential has no rule-less test', () => {
+	it('is wired: nodes no longer use testedBy / methods.credentialTest; the credential carries the test', () => {
 		for (const node of [new SocialMate(), new SocialMateTrigger()]) {
-			const cred = node.description.credentials?.find((c) => c.name === 'socialMateApi');
-			expect(cred?.testedBy).toBe('socialMateApiTest');
-			expect(typeof node.methods?.credentialTest?.socialMateApiTest).toBe('function');
+			const c = node.description.credentials?.find((x) => x.name === 'socialMateApi');
+			expect(c).toBeDefined();
+			expect(c?.testedBy).toBeUndefined();
+			expect((node as unknown as { methods?: { credentialTest?: unknown } }).methods?.credentialTest).toBeUndefined();
 		}
-		expect((new SocialMateApi() as unknown as { test?: unknown }).test).toBeUndefined();
+		expect(rules.length).toBeGreaterThanOrEqual(4);
+	});
+
+	it('every node and the credential use themed { light, dark } icons', () => {
+		const themed = { light: 'file:socialmate.svg', dark: 'file:socialmate.dark.svg' };
+		expect(new SocialMate().description.icon).toEqual(themed);
+		expect(new SocialMateTrigger().description.icon).toEqual(themed);
+		expect(cred.icon).toEqual(themed);
 	});
 });
+
 
 describe('execute — a Server URL that is not the API root', () => {
 	it('fails clearly instead of counting the characters of an HTML page as accounts', async () => {
